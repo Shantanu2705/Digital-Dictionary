@@ -44,7 +44,7 @@ export default function ContactPage() {
     const cleanMessage = formData.message.trim().replace(/[<>]/g, "");
 
     const text = `*New Enquiry from Digital Dictionary Website*%0A%0A*Name:* ${encodeURIComponent(cleanName)}%0A*Email:* ${encodeURIComponent(cleanEmail)}%0A*Phone:* ${encodeURIComponent(cleanPhone)}%0A*Company:* ${encodeURIComponent(cleanCompany)}%0A*Service Required:* ${encodeURIComponent(cleanService)}%0A*Message:* ${encodeURIComponent(cleanMessage)}`;
-    const whatsappUrl = `https://wa.me/916291111428?text=${text}`;
+    const whatsappUrl = `https://wa.me/916297868104?text=${text}`;
     
     setSubmitted(true);
     window.open(whatsappUrl, "_blank");
@@ -93,8 +93,7 @@ export default function ContactPage() {
                   </div>
                   <div className="pt-2 border-t border-[#E5E5E2]">
                     <span className="text-[10px] uppercase tracking-wider text-[#777777] block mb-1">Phone / WhatsApp</span>
-                    <SmartContactLink type="phone" value="+91 62911 11428" className="block text-[#101010] hover:text-[#A67C22] transition-colors" />
-                    <SmartContactLink type="phone" value="+91 62978 68104" className="block text-[#101010] hover:text-[#A67C22] transition-colors mt-1" />
+                    <SmartContactLink type="phone" value="+91 62978 68104" className="block text-[#101010] hover:text-[#A67C22] transition-colors" />
                   </div>
                 </div>
               </div>

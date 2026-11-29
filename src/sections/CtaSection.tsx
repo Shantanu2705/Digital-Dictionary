@@ -57,7 +57,7 @@ export function CtaSection() {
           <div className="flex flex-wrap items-center justify-center gap-6 pt-6 border-t border-white/10 text-xs text-slate-300 font-medium">
             <span className="flex items-center gap-1.5">
               <Phone className="w-3.5 h-3.5 text-[#D4AF37]" />
-              +91 62911 11428 / +91 62978 68104
+              +91 62978 68104
             </span>
             <span>&middot;</span>
             <span className="flex items-center gap-1.5">

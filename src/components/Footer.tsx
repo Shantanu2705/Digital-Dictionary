@@ -101,7 +101,7 @@ export function Footer() {
                 <FaLinkedinIn className="w-3.5 h-3.5" />
               </a>
               <a 
-                href="https://wa.me/916291111428" 
+                href="https://wa.me/916297868104" 
                 target="_blank" 
                 rel="noopener noreferrer" 
                 className="w-9 h-9 rounded-lg bg-[#25D366] text-white flex items-center justify-center hover:opacity-90 transition-all shadow-2xs"
@@ -187,7 +187,7 @@ export function Footer() {
               </div>
               <div>
                 <span className="text-[10px] uppercase font-bold text-slate-400 block mb-0.5">Direct Line</span>
-                <SmartContactLink type="phone" value="+91 62911 11428" className="text-white font-semibold hover:text-[#E8D18A]" />
+                <SmartContactLink type="phone" value="+91 62978 68104" className="text-white font-semibold hover:text-[#E8D18A]" />
               </div>
               <div>
                 <span className="text-[10px] uppercase font-bold text-slate-400 block mb-0.5">Studio Location</span>

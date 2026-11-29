@@ -9,58 +9,31 @@ import {
   ArrowUpRight, 
   Copy, 
   Check, 
-  Code2, 
-  Smartphone, 
   TrendingUp, 
-  ShieldCheck, 
-  Video, 
   Target, 
-  GraduationCap, 
-  Award
+  GraduationCap
 } from "lucide-react";
 
 const INTERNSHIP_ROLES = [
   {
-    id: "full-stack-dev",
-    title: "Full Stack Web Developer Intern",
-    category: "Engineering",
-    icon: Code2,
-    badge: "Engineering Track",
+    id: "business-dev",
+    title: "Business Development & Client Solutions Intern",
+    category: "Business",
+    icon: Target,
+    badge: "Business Track",
     type: "Internship (3 - 6 Months)",
-    stipend: "Performance-Linked Base + Milestone Bonus",
-    description: "Build cutting-edge, high-speed digital web platforms and client portals using modern React, Next.js, and TypeScript architectures.",
+    stipend: "Base Salary + Deal Incentive Structure",
+    description: "Engage with business owners and institutional leaders, present Digital Dictionary technology capabilities, and assist in requirement scoping.",
     responsibilities: [
-      "Develop responsive, ultra-fast web applications using Next.js, React, and Tailwind CSS",
-      "Integrate RESTful APIs, Supabase, Firebase, and SQL databases",
-      "Collaborate with design and security teams to implement pixel-perfect, secure UIs",
-      "Optimize web vitals, load speeds, and cross-browser performance"
+      "Conduct strategic discovery calls with prospective B2B clients",
+      "Present Digital Dictionary digital solutions, case studies, and capabilities",
+      "Follow up on inquiries and maintain transparent CRM pipeline records",
+      "Assist senior leadership in preparing customized project proposals"
     ],
     requirements: [
-      "Proficiency in JavaScript/TypeScript, React.js, and HTML5/CSS3",
-      "Familiarity with Git/GitHub version control",
-      "Curiosity to learn Next.js App Router and server-side rendering",
-      "A live project or GitHub repository demonstrating your coding skills"
-    ]
-  },
-  {
-    id: "mobile-app-dev",
-    title: "Mobile App Developer Intern",
-    category: "Engineering",
-    icon: Smartphone,
-    badge: "Mobile Track",
-    type: "Internship (3 - 6 Months)",
-    stipend: "Performance-Linked Base + Milestone Bonus",
-    description: "Engineer native-feel mobile applications for iOS and Android platforms with fluid animations, real-time sync, and offline capabilities.",
-    responsibilities: [
-      "Build cross-platform mobile apps using React Native or Flutter",
-      "Connect frontend interfaces with cloud backends and third-party APIs",
-      "Implement smooth gesture controls, push notifications, and local caching",
-      "Test mobile apps across diverse screen resolutions and OS versions"
-    ],
-    requirements: [
-      "Strong foundation in React Native, Flutter, or native Android/iOS basics",
-      "Understanding of mobile UI/UX conventions and state management",
-      "Familiarity with mobile app build workflows and debugging"
+      "Exceptional verbal and written communication in English and Hindi",
+      "Professional demeanor, active listening, and consultative problem-solving skills",
+      "Eagerness to learn corporate B2B technology consulting"
     ]
   },
   {
@@ -82,90 +55,6 @@ const INTERNSHIP_ROLES = [
       "Solid understanding of digital marketing fundamentals and SEO concepts",
       "Analytical mindset with familiarity in Google Analytics or Meta Ads Manager",
       "Excellent written communication and persuasive copywriting ability"
-    ]
-  },
-  {
-    id: "ui-ux-designer",
-    title: "UI/UX & Brand Identity Designer Intern",
-    category: "Design",
-    icon: Award,
-    badge: "Design Track",
-    type: "Internship (3 - 6 Months)",
-    stipend: "Performance-Linked Base + Milestone Bonus",
-    description: "Design clean, high-conversion user interfaces, design systems, and corporate branding collaterals for diverse industry clients.",
-    responsibilities: [
-      "Create high-fidelity wireframes, interactive prototypes, and design systems in Figma",
-      "Design logo concepts, brand books, and social media collaterals",
-      "Collaborate directly with developers to ensure design precision in code",
-      "Conduct user journey mapping and conversion UI refinements"
-    ],
-    requirements: [
-      "Proficiency in Figma and Adobe Creative Suite (Photoshop/Illustrator)",
-      "Strong understanding of visual hierarchy, typography, and color theory",
-      "A portfolio of UI designs, case studies, or graphic design projects"
-    ]
-  },
-  {
-    id: "cybersecurity",
-    title: "Web Security & Cloud Infrastructure Intern",
-    category: "Security",
-    icon: ShieldCheck,
-    badge: "Security Track",
-    type: "Internship (3 - 6 Months)",
-    stipend: "Performance-Linked Base + Milestone Bonus",
-    description: "Audit client web applications, configure security headers, secure API endpoints, and ensure compliance with strict cyber defense protocols.",
-    responsibilities: [
-      "Perform vulnerability assessments on client web platforms and server configs",
-      "Implement Content Security Policies (CSP), HSTS, and rate limiting",
-      "Monitor DNS, SSL/TLS certificates, and edge caching configurations",
-      "Draft security recommendations and incident mitigation reports"
-    ],
-    requirements: [
-      "Knowledge of web security standards (OWASP Top 10, XSS, CSRF, SQLi)",
-      "Understanding of Linux, HTTP protocol, DNS, and networking basics",
-      "Passion for ethical hacking, penetration testing, and cloud architecture"
-    ]
-  },
-  {
-    id: "video-motion",
-    title: "Video Production & Motion Graphics Intern",
-    category: "Creative",
-    icon: Video,
-    badge: "Creative Track",
-    type: "Internship (3 - 6 Months)",
-    stipend: "Performance-Linked Base + Milestone Bonus",
-    description: "Create engaging commercial ad videos, motion graphic assets, and brand storytelling pieces for prominent regional and national brands.",
-    responsibilities: [
-      "Edit commercial promotional videos, interviews, and brand reels",
-      "Create motion graphic animations, lower thirds, and brand intros",
-      "Collaborate with the creative team to brainstorm campaign visual hooks",
-      "Color grade and balance audio for broadcast-quality outputs"
-    ],
-    requirements: [
-      "Proficiency in Adobe Premiere Pro, After Effects, or DaVinci Resolve",
-      "Strong sense of visual pacing, typography, sound design, and rhythm",
-      "Showreel or portfolio demonstrating editing work"
-    ]
-  },
-  {
-    id: "business-dev",
-    title: "Business Development & Client Solutions Intern",
-    category: "Business",
-    icon: Target,
-    badge: "Business Track",
-    type: "Internship (3 - 6 Months)",
-    stipend: "Base Salary + Deal Incentive Structure",
-    description: "Engage with business owners and institutional leaders, present Digital Dictionary technology capabilities, and assist in requirement scoping.",
-    responsibilities: [
-      "Conduct strategic discovery calls with prospective B2B clients",
-      "Present Digital Dictionary digital solutions, case studies, and capabilities",
-      "Follow up on inquiries and maintain transparent CRM pipeline records",
-      "Assist senior leadership in preparing customized project proposals"
-    ],
-    requirements: [
-      "Exceptional verbal and written communication in English and Hindi",
-      "Professional demeanor, active listening, and consultative problem-solving skills",
-      "Eagerness to learn corporate B2B technology consulting"
     ]
   }
 ];
@@ -339,6 +228,9 @@ Sincerely,
               <h2 className="text-2xl sm:text-3xl font-serif font-bold text-[#101010]">
                 Explore Available Internship Opportunities
               </h2>
+              <p className="text-xs text-[#777777] mt-1">
+                Currently hiring for the 2 open roles below. All other cohort tracks are filled for this cycle.
+              </p>
             </div>
             <span className="text-xs text-[#777777] font-medium">
               Location: On-Site Siliguri Studio &amp; Hybrid

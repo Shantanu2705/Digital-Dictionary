@@ -107,12 +107,12 @@ const jsonLd = {
       "image": "https://digitaldictionary.in/logo.png",
       "description": "Government of India MSME Registered enterprise digital agency engineering high-speed web platforms, custom software architectures, and performance marketing engines.",
       "email": "admin07digitaldictionary@gmail.com",
-      "telephone": "+91 62911 11428",
+      "telephone": "+91 62978 68104",
       "taxID": "UDYAM-WB-10-0098465",
       "contactPoint": [
         {
           "@type": "ContactPoint",
-          "telephone": "+91 62911 11428",
+          "telephone": "+91 62978 68104",
           "contactType": "customer service",
           "areaServed": "IN",
           "availableLanguage": ["English", "Hindi", "Bengali"]
@@ -134,7 +134,7 @@ const jsonLd = {
       },
       "sameAs": [
         "https://www.facebook.com/profile.php?id=61577401455688",
-        "https://wa.me/916291111428"
+        "https://wa.me/916297868104"
       ]
     },
     {
@@ -142,7 +142,7 @@ const jsonLd = {
       "@id": "https://digitaldictionary.in/#professionalservice",
       "name": "Digital Dictionary",
       "url": "https://digitaldictionary.in",
-      "telephone": "+91 62911 11428",
+      "telephone": "+91 62978 68104",
       "priceRange": "Contact for pricing",
       "image": "https://digitaldictionary.in/logo.png",
       "geo": {

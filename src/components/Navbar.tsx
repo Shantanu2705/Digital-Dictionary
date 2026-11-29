@@ -386,7 +386,7 @@ export function Navbar() {
               Schedule a Consultation
             </PremiumButton>
             <div className="text-center text-xs text-[#777777]">
-              Direct Line: +91 62911 11428 &middot; hr@digitaldictionary.in
+              Direct Line: +91 62978 68104 &middot; hr@digitaldictionary.in
             </div>
           </div>
         </div>
