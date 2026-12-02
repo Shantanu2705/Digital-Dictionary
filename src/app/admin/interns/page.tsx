@@ -94,8 +94,13 @@ export default function InternsListPage() {
       durationMonths: intern.durationMonths || 6,
       internshipMode: intern.internshipMode || "Remote",
       workMode: intern.internshipMode || "Remote",
-      monthlyStipend: intern.monthlyStipend || 0,
-      stipendAmount: intern.monthlyStipend || 0,
+      monthlyStipend: intern.compensationType === "commission" ? 0 : (intern.monthlyStipend || 0),
+      stipendAmount: intern.compensationType === "commission" ? 0 : (intern.monthlyStipend || 0),
+      compensationType: intern.compensationType || "fixed",
+      commissionPercentage: intern.commissionPercentage || 0,
+      commissionBasis: intern.commissionBasis || "sales_percentage",
+      commissionTargetClients: intern.commissionTargetClients || 0,
+      commissionTargetSales: intern.commissionTargetSales || 0,
       reportingDate: intern.startDate || "2026-12-01",
     };
     const pdf = generateInternNocPDF(data);
@@ -124,8 +129,13 @@ export default function InternsListPage() {
       startDate: intern.startDate || "2026-12-01",
       endDate: intern.endDate || "2027-05-30",
       durationMonths: intern.durationMonths || 6,
-      monthlyStipend: intern.monthlyStipend || 0,
-      stipendAmount: intern.monthlyStipend || 0,
+      monthlyStipend: intern.compensationType === "commission" ? 0 : (intern.monthlyStipend || 0),
+      stipendAmount: intern.compensationType === "commission" ? 0 : (intern.monthlyStipend || 0),
+      compensationType: intern.compensationType || "fixed",
+      commissionPercentage: intern.commissionPercentage || 0,
+      commissionBasis: intern.commissionBasis || "sales_percentage",
+      commissionTargetClients: intern.commissionTargetClients || 0,
+      commissionTargetSales: intern.commissionTargetSales || 0,
       internshipMode: intern.internshipMode || "Remote",
       workMode: intern.internshipMode || "Remote",
       stipendCycle: "Monthly on 5th",
@@ -324,11 +334,15 @@ export default function InternsListPage() {
           <div className="text-xs text-neutral-500 mt-0.5">Graduated interns</div>
         </div>
         <div className="p-4 rounded-xl border border-white/5 bg-neutral-900/60 backdrop-blur-sm">
-          <div className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">Monthly Stipend Outlay</div>
+          <div className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">Fixed Stipend Outlay</div>
           <div className="text-2xl font-bold text-[#E8D18A] mt-1 font-mono">
-            ₹{interns.filter(i => i.accountStatus === "active").reduce((acc, curr) => acc + (curr.monthlyStipend || 0), 0).toLocaleString("en-IN")}
+            ₹{interns.filter(i => i.accountStatus === "active" && i.compensationType !== "commission").reduce((acc, curr) => acc + (curr.monthlyStipend || 0), 0).toLocaleString("en-IN")}
           </div>
-          <div className="text-xs text-neutral-500 mt-0.5">Total monthly disbursement</div>
+          <div className="text-xs text-neutral-500 mt-0.5">
+            {interns.some((i) => i.accountStatus === "active" && i.compensationType === "commission")
+              ? `Fixed + ${interns.filter((i) => i.accountStatus === "active" && i.compensationType === "commission").length} commission`
+              : "Total monthly disbursement"}
+          </div>
         </div>
       </div>
 
@@ -436,8 +450,25 @@ export default function InternsListPage() {
                       <div className="text-neutral-500 capitalize">{intern.internshipMode || "Remote"}</div>
                     </td>
                     <td className="py-3.5 px-4 text-xs font-mono font-medium text-[#E8D18A]">
-                      ₹{(intern.monthlyStipend || 0).toLocaleString("en-IN")}
-                      <div className="text-[10px] text-neutral-500 font-sans">/ month</div>
+                      {intern.compensationType === "commission" ? (
+                        <>
+                          <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#D4AF37]/15 text-[#E8D18A] border border-[#D4AF37]/30 font-semibold">
+                            {intern.commissionPercentage || 0}% Commission
+                          </span>
+                          <div className="text-[10px] text-neutral-500 font-sans mt-0.5">
+                            {intern.commissionBasis === "client_count"
+                              ? "Per client target"
+                              : intern.commissionBasis === "hybrid"
+                              ? "Hybrid sales + clients"
+                              : "On closed sales"}
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          ₹{(intern.monthlyStipend || 0).toLocaleString("en-IN")}
+                          <div className="text-[10px] text-neutral-500 font-sans">/ month</div>
+                        </>
+                      )}
                     </td>
                     <td className="py-3.5 px-4">
                       <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium capitalize border ${

@@ -55,6 +55,11 @@ export default function NewInternPage() {
     durationMonths: 3,
     internshipMode: "remote",
     monthlyStipend: 5000,
+    compensationType: "fixed" as "fixed" | "commission",
+    commissionPercentage: 10,
+    commissionBasis: "sales_percentage" as "sales_percentage" | "client_count" | "hybrid",
+    commissionTargetClients: 3,
+    commissionTargetSales: 50000,
   });
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
@@ -149,7 +154,16 @@ export default function NewInternPage() {
         endDate: formData.endDate,
         durationMonths: Number(formData.durationMonths),
         internshipMode: formData.internshipMode,
-        monthlyStipend: Number(formData.monthlyStipend),
+        monthlyStipend: formData.compensationType === "commission" ? 0 : Number(formData.monthlyStipend),
+        compensationType: formData.compensationType,
+        ...(formData.compensationType === "commission"
+          ? {
+              commissionPercentage: Number(formData.commissionPercentage) || 0,
+              commissionBasis: formData.commissionBasis,
+              commissionTargetClients: Number(formData.commissionTargetClients) || 0,
+              commissionTargetSales: Number(formData.commissionTargetSales) || 0,
+            }
+          : {}),
         accountStatus: "active",
         tempPassword: finalPassword,
         createdAt: now,
@@ -577,15 +591,103 @@ export default function NewInternPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-neutral-300 mb-1">Monthly Stipend (₹)</label>
-              <input
-                type="number"
-                name="monthlyStipend"
-                value={formData.monthlyStipend}
-                onChange={handleChange}
-                className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-sm focus:outline-none focus:border-[#D4AF37]/50 font-mono"
-              />
+              <label className="block text-xs font-medium text-neutral-300 mb-1">Stipend Mode</label>
+              <div className="grid grid-cols-2 rounded-lg p-1 bg-neutral-950 border border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setFormData((prev) => ({ ...prev, compensationType: "fixed" }))}
+                  className={`py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                    formData.compensationType === "fixed"
+                      ? "bg-[#D4AF37] text-black shadow"
+                      : "text-neutral-400 hover:text-white"
+                  }`}
+                >
+                  Fixed Stipend
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFormData((prev) => ({ ...prev, compensationType: "commission" }))}
+                  className={`py-1.5 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                    formData.compensationType === "commission"
+                      ? "bg-[#D4AF37] text-black shadow"
+                      : "text-neutral-400 hover:text-white"
+                  }`}
+                >
+                  Commission
+                </button>
+              </div>
             </div>
+
+            {formData.compensationType === "fixed" ? (
+              <div className="md:col-span-2">
+                <label className="block text-xs font-medium text-neutral-300 mb-1">Monthly Fixed Stipend (₹)</label>
+                <input
+                  type="number"
+                  name="monthlyStipend"
+                  value={formData.monthlyStipend}
+                  onChange={handleChange}
+                  className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-sm focus:outline-none focus:border-[#D4AF37]/50 font-mono"
+                />
+              </div>
+            ) : (
+              <>
+                <div>
+                  <label className="block text-xs font-medium text-neutral-300 mb-1">Commission Rate (%)</label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    max="100"
+                    name="commissionPercentage"
+                    value={formData.commissionPercentage}
+                    onChange={handleChange}
+                    className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-sm focus:outline-none focus:border-[#D4AF37]/50 font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-neutral-300 mb-1">Commission Basis</label>
+                  <select
+                    name="commissionBasis"
+                    value={formData.commissionBasis}
+                    onChange={handleChange}
+                    className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-sm focus:outline-none focus:border-[#D4AF37]/50"
+                  >
+                    <option value="sales_percentage">% on Sales Revenue</option>
+                    <option value="client_count">Number of Clients Brought</option>
+                    <option value="hybrid">Hybrid (Clients + Sales)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-neutral-300 mb-1">Monthly Client Target</label>
+                  <input
+                    type="number"
+                    min="0"
+                    name="commissionTargetClients"
+                    value={formData.commissionTargetClients}
+                    onChange={handleChange}
+                    className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-sm focus:outline-none focus:border-[#D4AF37]/50 font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-neutral-300 mb-1">Monthly Sales Target (₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    name="commissionTargetSales"
+                    value={formData.commissionTargetSales}
+                    onChange={handleChange}
+                    className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-sm focus:outline-none focus:border-[#D4AF37]/50 font-mono"
+                  />
+                </div>
+
+                <div className="md:col-span-2 p-3 rounded-xl bg-[#D4AF37]/5 border border-[#D4AF37]/20 text-xs text-[#E8D18A]">
+                  Offer Letter will reflect Commission-Based terms only (no fixed stipend). Missing the monthly target triggers internal company payout calculation.
+                </div>
+              </>
+            )}
           </div>
         </div>
 

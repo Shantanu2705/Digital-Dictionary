@@ -259,11 +259,15 @@ export default function EmployeesListPage() {
           <div className="text-xs text-neutral-500 mt-0.5">Under evaluation</div>
         </div>
         <div className="p-4 rounded-xl border border-white/5 bg-neutral-900/60 backdrop-blur-sm">
-          <div className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">Monthly Outlay</div>
+          <div className="text-xs uppercase tracking-wider text-neutral-400 font-semibold">Fixed Outlay</div>
           <div className="text-2xl font-bold text-[#E8D18A] mt-1 font-mono">
-            ₹{employees.reduce((acc, curr) => acc + (Number(curr.basicSalary || 0) + Number(curr.allowances || 0)), 0).toLocaleString("en-IN")}
+            ₹{employees.reduce((acc, curr) => curr.compensationType === "commission" ? acc : acc + (Number(curr.basicSalary || 0) + Number(curr.allowances || 0)), 0).toLocaleString("en-IN")}
           </div>
-          <div className="text-xs text-neutral-500 mt-0.5">Gross payroll / month</div>
+          <div className="text-xs text-neutral-500 mt-0.5">
+            {employees.some((e) => e.compensationType === "commission")
+              ? `Fixed gross + ${employees.filter((e) => e.compensationType === "commission").length} commission`
+              : "Gross payroll / month"}
+          </div>
         </div>
       </div>
 
@@ -396,8 +400,25 @@ export default function EmployeesListPage() {
                       <div className="capitalize text-neutral-400 text-[11px] mt-0.5">{emp.workMode || "hybrid"}</div>
                     </td>
                     <td className="py-3.5 px-4 text-xs font-mono font-medium text-[#E8D18A]">
-                      ₹{(Number(emp.basicSalary || 0) + Number(emp.allowances || 0)).toLocaleString("en-IN")}
-                      <div className="text-[10px] text-neutral-500 font-sans">Gross / month</div>
+                      {emp.compensationType === "commission" ? (
+                        <>
+                          <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#D4AF37]/15 text-[#E8D18A] border border-[#D4AF37]/30 font-semibold">
+                            {emp.commissionPercentage || 0}% Commission
+                          </span>
+                          <div className="text-[10px] text-neutral-500 font-sans mt-0.5">
+                            {emp.commissionBasis === "client_count"
+                              ? "Per client target"
+                              : emp.commissionBasis === "hybrid"
+                              ? "Hybrid sales + clients"
+                              : "On closed sales"}
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          ₹{(Number(emp.basicSalary || 0) + Number(emp.allowances || 0)).toLocaleString("en-IN")}
+                          <div className="text-[10px] text-neutral-500 font-sans">Fixed Gross / mo</div>
+                        </>
+                      )}
                     </td>
                     <td className="py-3.5 px-4">
                       <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium capitalize border ${

@@ -648,6 +648,14 @@ export function generateInternNocPDF(data: any, settings?: CompanySettings): Dig
   doc.text(splitP1, 14, y);
   y += splitP1.length * 3.7 + 3;
 
+  const isCommission = data.compensationType === "commission";
+  const commPct = Number(data.commissionPercentage || 0);
+  const stipendDisplay = isCommission
+    ? `Commission-Based (${commPct > 0 ? `${commPct}% Share on Sales` : "Performance / Target Basis"})`
+    : stipendAmount > 0
+    ? `INR ${stipendAmount.toLocaleString("en-IN")}/- per month`
+    : "Academic Training / Merited";
+
   // Student Particulars Table
   autoTable(doc, {
     startY: y,
@@ -671,7 +679,7 @@ export function generateInternNocPDF(data: any, settings?: CompanySettings): Dig
       ["Industry Mentor / Supervisor", supervisor],
       ["Approved Training Period", `${startDate} to ${endDate} (${durationMonths} Months Duration)`],
       ["Approved Working Arrangement", workMode],
-      ["Sanctioned Monthly Stipend", stipendAmount > 0 ? `INR ${stipendAmount.toLocaleString("en-IN")}/- per month` : "Academic Training / Merited"],
+      [isCommission ? "Compensation Structure" : "Sanctioned Monthly Stipend", stipendDisplay],
     ],
   });
 
@@ -713,6 +721,7 @@ export function generatePayslipPDF(data: any, settings?: CompanySettings): Digit
   const pageWidth = doc.internal.pageSize.getWidth();
 
   const isIntern = data.type === "intern";
+  const isCommission = data.compensationType === "commission";
   const docTitle = isIntern ? "MONTHLY STIPEND STATEMENT" : "CONFIDENTIAL SALARY PAYSLIP";
   const refNo = data.documentNumber || data.payslipNumber;
 
@@ -723,15 +732,29 @@ export function generatePayslipPDF(data: any, settings?: CompanySettings): Digit
     theme: "plain",
     styles: { fontSize: 8, cellPadding: 1.5 },
     columnStyles: {
-      0: { fontStyle: "bold", cellWidth: 35, textColor: [119, 119, 119] },
-      1: { cellWidth: 55 },
-      2: { fontStyle: "bold", cellWidth: 35, textColor: [119, 119, 119] },
-      3: { cellWidth: 55 },
+      0: { fontStyle: "bold", cellWidth: 36, textColor: [119, 119, 119] },
+      1: { cellWidth: 54 },
+      2: { fontStyle: "bold", cellWidth: 36, textColor: [119, 119, 119] },
+      3: { cellWidth: 54 },
     },
     body: [
       [isIntern ? "INTERN NAME:" : "EMPLOYEE NAME:", data.employeeName || data.fullName || "—", isIntern ? "INTERN ID:" : "EMPLOYEE ID:", data.employeeId || "—"],
       ["DESIGNATION:", data.designation || "—", "DEPARTMENT:", data.department || "General"],
       ["PAY PERIOD:", data.payPeriod || data.salaryMonth || "—", "PAYMENT STATUS:", (data.paymentStatus || "PAID").toUpperCase()],
+      [
+        "COMPENSATION MODE:",
+        isCommission
+          ? `COMMISSION-BASED${data.commissionPercentage ? ` (${data.commissionPercentage}%)` : ""}`
+          : "FIXED MONTHLY",
+        isCommission && data.targetStatus ? "TARGET EVALUATION:" : "DISBURSEMENT DATE:",
+        isCommission && data.targetStatus
+          ? data.targetStatus === "met"
+            ? "REQUIRED TARGET MET"
+            : data.targetStatus === "not_met"
+            ? "TARGET NOT MET (INTERNAL CALC)"
+            : "PARTIAL / CUSTOM EVALUATION"
+          : data.paymentDate || new Date().toLocaleDateString("en-IN"),
+      ],
     ],
   });
 
@@ -746,17 +769,21 @@ export function generatePayslipPDF(data: any, settings?: CompanySettings): Digit
     ? data.customAdditions.filter((c: any) => c && (c.label || Number(c.amount) > 0))
     : [];
 
-  const earnings: [string, number][] = [
-    [isIntern ? "Monthly Base Stipend" : "Basic Salary", baseAmt],
-  ];
+  const primaryLabel = isCommission
+    ? `Commission / Target Payout${data.commissionPercentage ? ` (${data.commissionPercentage}% Share)` : ""}`
+    : isIntern
+    ? "Monthly Base Stipend"
+    : "Basic Salary";
 
-  if (!isIntern || allowancesAmt > 0) {
+  const earnings: [string, number][] = [[primaryLabel, baseAmt]];
+
+  if ((!isIntern && !isCommission) || allowancesAmt > 0) {
     earnings.push([isIntern ? "Allowances & Reimbursements" : "HRA & Allowances", allowancesAmt]);
   }
   if (bonusAmt > 0) {
     earnings.push(["Performance Bonus", bonusAmt]);
   }
-  if (!isIntern || incentivesAmt > 0) {
+  if ((!isIntern && !isCommission) || incentivesAmt > 0) {
     earnings.push(["Performance Incentives / Commission", incentivesAmt]);
   }
   if (overtimeAmt > 0) {
@@ -823,12 +850,42 @@ export function generatePayslipPDF(data: any, settings?: CompanySettings): Digit
 
   y += 14;
 
-  if (data.remarks) {
+  // Render Payout Reason / Target Evaluation Summary Box (Especially important for Commission-Based Payouts)
+  const reasonText = (data.payoutReason || data.remarks || "").trim();
+  const metricsParts: string[] = [];
+  if (Number(data.clientsClosed) > 0) metricsParts.push(`Clients Closed: ${data.clientsClosed}`);
+  if (Number(data.salesAchieved) > 0) metricsParts.push(`Sales Generated: INR ${Number(data.salesAchieved).toLocaleString("en-IN")}/-`);
+
+  if (reasonText || metricsParts.length > 0) {
+    const fullReasonLine = [
+      metricsParts.length > 0 ? `[${metricsParts.join("  |  ")}]` : "",
+      reasonText,
+    ]
+      .filter(Boolean)
+      .join("  —  ");
+
+    const wrappedReason = doc.splitTextToSize(fullReasonLine, pageWidth - 38);
+    const boxHeight = Math.max(12, 7 + wrappedReason.length * 3.8);
+
+    doc.setFillColor(250, 246, 235);
+    doc.setDrawColor(GOLD_CHAMPAGNE[0], GOLD_CHAMPAGNE[1], GOLD_CHAMPAGNE[2]);
+    doc.setLineWidth(0.3);
+    doc.roundedRect(15, y, pageWidth - 30, boxHeight, 1.2, 1.2, "FD");
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.5);
+    doc.setTextColor(GOLD_DEEP[0], GOLD_DEEP[1], GOLD_DEEP[2]);
+    doc.text(
+      isCommission ? "PAYOUT EVALUATION & SALARY/STIPEND REASON:" : "PAYOUT BASIS / REMARKS:",
+      18,
+      y + 4.5
+    );
+
     doc.setFont("helvetica", "normal");
     doc.setFontSize(7.5);
-    doc.setTextColor(90, 90, 90);
-    doc.text(`Remarks: ${String(data.remarks)}`, 15, y);
-    y += 6;
+    doc.setTextColor(40, 40, 40);
+    doc.text(wrappedReason, 18, y + 8.5);
+    y += boxHeight + 5;
   } else {
     y += 2;
   }
@@ -916,6 +973,44 @@ export function generateInternOfferPDF(data: any, settings?: CompanySettings): D
   doc.text(splitIntro, 14, y);
   y += splitIntro.length * 3.8 + 3.5;
 
+  const isCommission = data.compensationType === "commission";
+  const commPct = Number(data.commissionPercentage || 0);
+  const targetClients = Number(data.commissionTargetClients || 0);
+  const targetSales = Number(data.commissionTargetSales || 0);
+
+  const basisLabel =
+    data.commissionBasis === "client_count"
+      ? "Client Acquisitions"
+      : data.commissionBasis === "hybrid"
+      ? "Closed Sales Revenue & Client Acquisition Targets"
+      : "Closed Sales Revenue";
+
+  const targetParts: string[] = [];
+  if (targetClients > 0) targetParts.push(`Min. ${targetClients} Clients / Month`);
+  if (targetSales > 0) targetParts.push(`INR ${targetSales.toLocaleString("en-IN")}/- Sales / Month`);
+  const targetSummary =
+    targetParts.length > 0
+      ? `Target: ${targetParts.join(" & ")}. If target is not met, payout is governed by internal company evaluation.`
+      : "Subject to monthly sales / client acquisition evaluation & internal company calculation if target is not met.";
+
+  const stipendRows: string[][] = isCommission
+    ? [
+        ["Compensation Model", "Commission-Based Performance Structure (100% Performance Driven)"],
+        [
+          "Commission Rate & Basis",
+          commPct > 0
+            ? `${commPct}% Commission on Net ${basisLabel}`
+            : `Agreed Commission Structure on ${basisLabel}`,
+        ],
+        ["Target & Fallback Terms", targetSummary],
+      ]
+    : [
+        [
+          "Monthly Fixed Stipend",
+          `INR ${stipendAmount.toLocaleString("en-IN")}/- per month (Disbursed monthly on 5th)`,
+        ],
+      ];
+
   // Core Engagement Terms Table
   autoTable(doc, {
     startY: y,
@@ -933,7 +1028,7 @@ export function generateInternOfferPDF(data: any, settings?: CompanySettings): D
       ["Reporting Supervisor / Mentor", supervisor],
       ["Tenure & Engagement Dates", `${startDate} to ${endDate} (${durationMonths} Months Duration)`],
       ["Working Arrangement", workMode],
-      ["Monthly Fixed Stipend", `INR ${stipendAmount.toLocaleString("en-IN")}/- per month (Disbursed monthly on 5th)`],
+      ...stipendRows,
       ["Weekly Commitment", "Monday to Friday (Flexible hours aligned with academic schedule)"],
       ["Assigned Workstation", "Digital Dictionary Cloud Portal & Corporate Suite"],
     ],
@@ -1033,6 +1128,234 @@ export function generateInternOfferPDF(data: any, settings?: CompanySettings): D
   doc.setFontSize(6.8);
   doc.setTextColor(MUTED_GREY[0], MUTED_GREY[1], MUTED_GREY[2]);
   doc.text(settings?.authorizedSignatoryDesignation || "Executive Leadership & University Relations", rightX, y + 38.5);
+
+  return pdf;
+}
+
+// ==========================================
+// 7B. PERMANENT EMPLOYEE OFFER LETTER
+// ==========================================
+export function generateEmployeeOfferPDF(data: any, settings?: CompanySettings): DigitalDictionaryPDF {
+  const pdf = new DigitalDictionaryPDF(settings);
+  const doc = pdf.doc;
+  const pageWidth = doc.internal.pageSize.getWidth();
+
+  const fullName = data.fullName || data.employeeName || "Employee Candidate";
+  const employeeId = data.employeeId || "DD-EMP-2026-001";
+  const designation = data.designation || "Full Stack Engineer";
+  const department = data.department || "Engineering";
+  const manager = data.reportingManager || "Chief Operating Officer (COO)";
+  const joiningDate = data.dateOfJoining || new Date().toISOString().split("T")[0];
+  const workMode = (data.workMode || "Hybrid").toUpperCase();
+  const employmentType = (data.employmentType || "Full-Time").toUpperCase();
+  const probationMonths = Number(data.probationPeriodMonths ?? 3);
+  const email = data.email || "staff@digitaldictionary.in";
+  const phone = data.phone || "+91 —";
+  const offerNumber =
+    data.offerNumber ||
+    data.documentNumber ||
+    `DD-EMP-OFF-${new Date().getFullYear()}-${employeeId.replace(/[^0-9]/g, "") || "001"}`;
+
+  const isCommission = data.compensationType === "commission";
+  const commPct = Number(data.commissionPercentage || 0);
+  const targetClients = Number(data.commissionTargetClients || 0);
+  const targetSales = Number(data.commissionTargetSales || 0);
+  const basicSalary = Number(data.basicSalary || 0);
+  const allowances = Number(data.allowances || 0);
+  const grossMonthly = basicSalary + allowances;
+  const annualCtc = Number(data.ctc || grossMonthly * 12);
+
+  let y = pdf.renderHeader("FORMAL OFFER OF EMPLOYMENT", "Permanent Personnel & Leadership Appointment", offerNumber);
+
+  autoTable(doc, {
+    startY: y,
+    theme: "plain",
+    styles: { fontSize: 7.5, cellPadding: 1.2 },
+    columnStyles: {
+      0: { fontStyle: "bold", cellWidth: 32, textColor: [100, 100, 100] },
+      1: { cellWidth: 63, fontStyle: "bold", textColor: [20, 20, 20] },
+      2: { fontStyle: "bold", cellWidth: 30, textColor: [100, 100, 100] },
+      3: { cellWidth: 55, textColor: [30, 30, 30] },
+    },
+    body: [
+      ["OFFER DATE:", data.offerDate || new Date().toLocaleDateString("en-GB"), "EMPLOYEE ID:", employeeId],
+      ["CANDIDATE NAME:", fullName, "DEPARTMENT:", department],
+      ["DESIGNATION:", designation, "OFFICIAL EMAIL:", email],
+      ["WORK MODE:", workMode, "CONTACT / TEL:", phone],
+    ],
+  });
+
+  y = (doc as any).lastAutoTable.finalY + 3;
+
+  doc.setFillColor(250, 246, 235);
+  doc.roundedRect(14, y, pageWidth - 28, 7.5, 1, 1, "F");
+  doc.setDrawColor(GOLD_CHAMPAGNE[0], GOLD_CHAMPAGNE[1], GOLD_CHAMPAGNE[2]);
+  doc.setLineWidth(0.3);
+  doc.roundedRect(14, y, pageWidth - 28, 7.5, 1, 1, "D");
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8.2);
+  doc.setTextColor(GOLD_DEEP[0], GOLD_DEEP[1], GOLD_DEEP[2]);
+  doc.text(`SUBJECT: OFFER OF APPOINTMENT — ${designation.toUpperCase()}`, 18, y + 5);
+
+  y += 11;
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8.5);
+  doc.setTextColor(RICH_BLACK[0], RICH_BLACK[1], RICH_BLACK[2]);
+  doc.text(`Dear ${fullName},`, 14, y);
+  y += 4.5;
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(7.6);
+  doc.setTextColor(40, 40, 40);
+  const introText = `Following our interviews and evaluation, Digital Dictionary is delighted to offer you the permanent position of ${designation} in the ${department} department. Your appointment will be governed by the terms, remuneration schedule, and confidentiality standards detailed below.`;
+  const splitIntro = doc.splitTextToSize(introText, 182);
+  doc.text(splitIntro, 14, y);
+  y += splitIntro.length * 3.8 + 3.5;
+
+  const basisLabel =
+    data.commissionBasis === "client_count"
+      ? "Client Acquisitions"
+      : data.commissionBasis === "hybrid"
+      ? "Closed Sales Revenue & Client Acquisition Targets"
+      : "Closed Sales Revenue";
+
+  const targetParts: string[] = [];
+  if (targetClients > 0) targetParts.push(`Min. ${targetClients} Clients / Month`);
+  if (targetSales > 0) targetParts.push(`INR ${targetSales.toLocaleString("en-IN")}/- Sales / Month`);
+  const targetSummary =
+    targetParts.length > 0
+      ? `Target: ${targetParts.join(" & ")}. If required target is not met, final remuneration is paid per internal company evaluation.`
+      : "Subject to monthly sales / client acquisition targets. If required target is not met, remuneration is determined per internal company calculation.";
+
+  const compensationRows: string[][] = isCommission
+    ? [
+        ["Compensation Structure", "Commission-Based Performance Salary (100% Performance Driven)"],
+        [
+          "Commission Rate & Basis",
+          commPct > 0
+            ? `${commPct}% Commission on Net ${basisLabel}`
+            : `Agreed Commission Structure on ${basisLabel}`,
+        ],
+        ["Target & Internal Evaluation", targetSummary],
+      ]
+    : [
+        ["Monthly Basic Salary", `INR ${basicSalary.toLocaleString("en-IN")}/-`],
+        ["Monthly Allowances & HRA", `INR ${allowances.toLocaleString("en-IN")}/-`],
+        ["Total Gross Monthly Pay", `INR ${grossMonthly.toLocaleString("en-IN")}/- per month (Annual CTC: INR ${annualCtc.toLocaleString("en-IN")}/-)`],
+      ];
+
+  autoTable(doc, {
+    startY: y,
+    theme: "grid",
+    headStyles: { fillColor: [24, 24, 24], textColor: [255, 255, 255], fontSize: 8, fontStyle: "bold" },
+    styles: { fontSize: 7.5, cellPadding: 2 },
+    columnStyles: {
+      0: { fontStyle: "bold", cellWidth: 48, textColor: [80, 80, 80] },
+      1: { cellWidth: 134, textColor: [20, 20, 20] },
+    },
+    head: [["Employment Parameter", "Official Appointment Terms & Specification"]],
+    body: [
+      ["Designation", designation],
+      ["Department", department],
+      ["Employment Classification", `${employmentType} (${workMode})`],
+      ["Date of Joining", joiningDate],
+      ["Reporting Authority", manager],
+      ["Probation Period", probationMonths > 0 ? `${probationMonths} Months from joining date` : "Confirmed Direct Appointment"],
+      ...compensationRows,
+    ],
+  });
+
+  y = (doc as any).lastAutoTable.finalY + 4.5;
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7.8);
+  doc.setTextColor(GOLD_DEEP[0], GOLD_DEEP[1], GOLD_DEEP[2]);
+  doc.text("TERMS OF APPOINTMENT & GOVERNANCE:", 14, y);
+  y += 4;
+
+  const terms = [
+    "1. Confidentiality & IP: All proprietary software, client records, pricing blueprints, and deliverables created during employment remain the exclusive intellectual property of Digital Dictionary.",
+    "2. Disbursement Cycle: Remuneration is evaluated and disbursed monthly in accordance with company payroll timelines and applicable statutory compliance.",
+    "3. Conduct & Notice: Either party may conclude engagement subject to agreed notice period and formal handover of assets and credentials.",
+  ];
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(6.8);
+  doc.setTextColor(60, 60, 60);
+  terms.forEach((t) => {
+    const split = doc.splitTextToSize(t, 182);
+    doc.text(split, 14, y);
+    y += split.length * 3.3 + 1;
+  });
+
+  y += 3;
+
+  const colW = 85;
+  const leftX = 14;
+  const rightX = pageWidth - 14 - colW;
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8);
+  doc.setTextColor(RICH_BLACK[0], RICH_BLACK[1], RICH_BLACK[2]);
+  doc.text("EMPLOYEE ACCEPTANCE:", leftX, y);
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(6.8);
+  doc.setTextColor(MUTED_GREY[0], MUTED_GREY[1], MUTED_GREY[2]);
+  doc.text("I accept this appointment and its remuneration terms.", leftX, y + 3.8);
+
+  doc.setDrawColor(215, 215, 215);
+  doc.setLineWidth(0.25);
+  doc.rect(leftX, y + 5.5, colW, 25);
+
+  doc.setFont("helvetica", "italic");
+  doc.setFontSize(7);
+  doc.setTextColor(150, 150, 150);
+  doc.text("Employee Signature & Date", leftX + colW / 2, y + 27, { align: "center" });
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7.8);
+  doc.setTextColor(RICH_BLACK[0], RICH_BLACK[1], RICH_BLACK[2]);
+  doc.text(fullName, leftX, y + 35);
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(6.8);
+  doc.setTextColor(MUTED_GREY[0], MUTED_GREY[1], MUTED_GREY[2]);
+  doc.text(`Employee ID: ${employeeId}`, leftX, y + 38.5);
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(8);
+  doc.setTextColor(RICH_BLACK[0], RICH_BLACK[1], RICH_BLACK[2]);
+  doc.text(`FOR ${settings?.companyName?.toUpperCase() || "DIGITAL DICTIONARY"}`, rightX, y);
+
+  doc.setDrawColor(GOLD_CHAMPAGNE[0], GOLD_CHAMPAGNE[1], GOLD_CHAMPAGNE[2]);
+  doc.setLineWidth(0.25);
+  doc.rect(rightX, y + 5.5, colW, 25);
+
+  try {
+    const stampW = 44;
+    const stampH = 22.7;
+    const stampX = rightX + (colW - stampW) / 2;
+    const stampY = y + 6.65;
+    doc.addImage(OFFICIAL_STAMP_BASE64, "JPEG", stampX, stampY, stampW, stampH);
+  } catch (e) {
+    doc.setFont("helvetica", "italic");
+    doc.setFontSize(7.5);
+    doc.setTextColor(GOLD_DEEP[0], GOLD_DEEP[1], GOLD_DEEP[2]);
+    doc.text("[ Official Seal & Proprietor Signature Attached ]", rightX + colW / 2, y + 18, { align: "center" });
+  }
+
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(7.8);
+  doc.setTextColor(RICH_BLACK[0], RICH_BLACK[1], RICH_BLACK[2]);
+  doc.text(settings?.authorizedSignatoryName || "Authorized Signatory", rightX, y + 35);
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(6.8);
+  doc.setTextColor(MUTED_GREY[0], MUTED_GREY[1], MUTED_GREY[2]);
+  doc.text(settings?.authorizedSignatoryDesignation || "Proprietor / Executive Director", rightX, y + 38.5);
 
   return pdf;
 }

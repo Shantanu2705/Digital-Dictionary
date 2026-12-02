@@ -129,6 +129,12 @@ export interface PermanentEmployee {
   basicSalary: number;
   allowances: number;
   deductions: number;
+  compensationType?: 'fixed' | 'commission';
+  commissionPercentage?: number;
+  commissionBasis?: 'sales_percentage' | 'client_count' | 'hybrid';
+  commissionTargetClients?: number;
+  commissionTargetSales?: number;
+  commissionFallbackNote?: string;
   probationPeriodMonths?: number;
   bankDetails?: {
     accountNumber: string;
@@ -169,6 +175,12 @@ export interface InternRecord {
   durationMonths: number;
   internshipMode: 'on-site' | 'remote' | 'hybrid';
   monthlyStipend: number;
+  compensationType?: 'fixed' | 'commission';
+  commissionPercentage?: number;
+  commissionBasis?: 'sales_percentage' | 'client_count' | 'hybrid';
+  commissionTargetClients?: number;
+  commissionTargetSales?: number;
+  commissionFallbackNote?: string;
   workingHours?: string;
   emergencyContact?: {
     name: string;

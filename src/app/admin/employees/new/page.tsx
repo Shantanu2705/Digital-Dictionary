@@ -56,6 +56,11 @@ export default function NewEmployeePage() {
     basicSalary: 35000,
     allowances: 15000,
     deductions: 2000,
+    compensationType: "fixed" as "fixed" | "commission",
+    commissionPercentage: 10,
+    commissionBasis: "sales_percentage" as "sales_percentage" | "client_count" | "hybrid",
+    commissionTargetClients: 3,
+    commissionTargetSales: 50000,
     probationPeriodMonths: 3,
     reportingManager: "COO / Operations",
     accountNumber: "",
@@ -149,10 +154,19 @@ export default function NewEmployeePage() {
         dateOfJoining: formData.dateOfJoining,
         employmentType: formData.employmentType || "full-time",
         workMode: formData.workMode || "hybrid",
-        ctc: Number(formData.ctc) || 0,
-        basicSalary: Number(formData.basicSalary) || 0,
-        allowances: Number(formData.allowances) || 0,
-        deductions: Number(formData.deductions) || 0,
+        ctc: formData.compensationType === "commission" ? 0 : (Number(formData.ctc) || 0),
+        basicSalary: formData.compensationType === "commission" ? 0 : (Number(formData.basicSalary) || 0),
+        allowances: formData.compensationType === "commission" ? 0 : (Number(formData.allowances) || 0),
+        deductions: formData.compensationType === "commission" ? 0 : (Number(formData.deductions) || 0),
+        compensationType: formData.compensationType,
+        ...(formData.compensationType === "commission"
+          ? {
+              commissionPercentage: Number(formData.commissionPercentage) || 0,
+              commissionBasis: formData.commissionBasis,
+              commissionTargetClients: Number(formData.commissionTargetClients) || 0,
+              commissionTargetSales: Number(formData.commissionTargetSales) || 0,
+            }
+          : {}),
         probationPeriodMonths: Number(formData.probationPeriodMonths) || 3,
         employmentStatus: "active",
         tempPassword: finalPassword,
@@ -512,57 +526,144 @@ export default function NewEmployeePage() {
         </div>
 
         {/* Section 3: Compensation & Payroll Configuration */}
-        <div className="p-6 rounded-2xl border border-white/5 bg-neutral-900/40 backdrop-blur-sm space-y-4 shadow-lg">
-          <h2 className="text-base font-semibold text-white flex items-center gap-2 border-b border-white/5 pb-3">
-            <DollarSign className="w-4 h-4 text-[#D4AF37]" />
-            Compensation &amp; Monthly Payroll Settings
-          </h2>
-
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-neutral-300 mb-1">Annual CTC (₹)</label>
-              <input
-                type="number"
-                name="ctc"
-                value={formData.ctc}
-                onChange={handleChange}
-                className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-sm focus:outline-none focus:border-[#D4AF37]/50 font-mono"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-neutral-300 mb-1">Basic Salary (Monthly ₹)</label>
-              <input
-                type="number"
-                name="basicSalary"
-                value={formData.basicSalary}
-                onChange={handleChange}
-                className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-sm focus:outline-none focus:border-[#D4AF37]/50 font-mono"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-neutral-300 mb-1">Allowances (Monthly ₹)</label>
-              <input
-                type="number"
-                name="allowances"
-                value={formData.allowances}
-                onChange={handleChange}
-                className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-sm focus:outline-none focus:border-[#D4AF37]/50 font-mono"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-neutral-300 mb-1">Deductions (TDS/PF ₹)</label>
-              <input
-                type="number"
-                name="deductions"
-                value={formData.deductions}
-                onChange={handleChange}
-                className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-sm focus:outline-none focus:border-[#D4AF37]/50 font-mono"
-              />
+        <div className="p-6 rounded-2xl border border-white/5 bg-neutral-900/40 backdrop-blur-sm space-y-5 shadow-lg">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/5 pb-3">
+            <h2 className="text-base font-semibold text-white flex items-center gap-2">
+              <DollarSign className="w-4 h-4 text-[#D4AF37]" />
+              Compensation &amp; Monthly Payroll Settings
+            </h2>
+            <div className="inline-flex rounded-xl p-1 bg-neutral-950 border border-white/10">
+              <button
+                type="button"
+                onClick={() => setFormData((prev) => ({ ...prev, compensationType: "fixed" }))}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  formData.compensationType === "fixed"
+                    ? "bg-[#D4AF37] text-black shadow"
+                    : "text-neutral-400 hover:text-white"
+                }`}
+              >
+                Fixed Monthly Salary
+              </button>
+              <button
+                type="button"
+                onClick={() => setFormData((prev) => ({ ...prev, compensationType: "commission" }))}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  formData.compensationType === "commission"
+                    ? "bg-[#D4AF37] text-black shadow"
+                    : "text-neutral-400 hover:text-white"
+                }`}
+              >
+                Commission-Based
+              </button>
             </div>
           </div>
+
+          {formData.compensationType === "fixed" ? (
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <div>
+                <label className="block text-xs font-medium text-neutral-300 mb-1">Annual CTC (₹)</label>
+                <input
+                  type="number"
+                  name="ctc"
+                  value={formData.ctc}
+                  onChange={handleChange}
+                  className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-sm focus:outline-none focus:border-[#D4AF37]/50 font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-neutral-300 mb-1">Basic Salary (Monthly ₹)</label>
+                <input
+                  type="number"
+                  name="basicSalary"
+                  value={formData.basicSalary}
+                  onChange={handleChange}
+                  className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-sm focus:outline-none focus:border-[#D4AF37]/50 font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-neutral-300 mb-1">Allowances (Monthly ₹)</label>
+                <input
+                  type="number"
+                  name="allowances"
+                  value={formData.allowances}
+                  onChange={handleChange}
+                  className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-sm focus:outline-none focus:border-[#D4AF37]/50 font-mono"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-neutral-300 mb-1">Deductions (TDS/PF ₹)</label>
+                <input
+                  type="number"
+                  name="deductions"
+                  value={formData.deductions}
+                  onChange={handleChange}
+                  className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-sm focus:outline-none focus:border-[#D4AF37]/50 font-mono"
+                />
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="p-3.5 rounded-xl bg-[#D4AF37]/5 border border-[#D4AF37]/20 text-xs text-[#E8D18A] leading-relaxed">
+                Commission-based engagement selected. Only the commission terms below will appear on the Offer Letter (no fixed monthly salary). If monthly targets are not achieved, final salary will be computed as per internal company calculations.
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-neutral-300 mb-1">Commission Rate (%)</label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min="0"
+                    max="100"
+                    name="commissionPercentage"
+                    value={formData.commissionPercentage}
+                    onChange={handleChange}
+                    className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-sm focus:outline-none focus:border-[#D4AF37]/50 font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-neutral-300 mb-1">Commission Basis</label>
+                  <select
+                    name="commissionBasis"
+                    value={formData.commissionBasis}
+                    onChange={handleChange}
+                    className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-sm focus:outline-none focus:border-[#D4AF37]/50"
+                  >
+                    <option value="sales_percentage">% on Closed Sales Revenue</option>
+                    <option value="client_count">Number of Clients Onboarded</option>
+                    <option value="hybrid">Hybrid (Clients + Sales Revenue)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-neutral-300 mb-1">Monthly Client Target</label>
+                  <input
+                    type="number"
+                    min="0"
+                    name="commissionTargetClients"
+                    value={formData.commissionTargetClients}
+                    onChange={handleChange}
+                    className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-sm focus:outline-none focus:border-[#D4AF37]/50 font-mono"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-neutral-300 mb-1">Monthly Sales Target (₹)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    name="commissionTargetSales"
+                    value={formData.commissionTargetSales}
+                    onChange={handleChange}
+                    className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-sm focus:outline-none focus:border-[#D4AF37]/50 font-mono"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Submit Actions */}

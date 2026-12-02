@@ -65,9 +65,13 @@ export default function PayrollAdminPage() {
       idCode: emp.employeeId,
       designation: emp.designation,
       department: emp.department || "General",
-      baseAmount: Number(emp.basicSalary) || 0,
-      allowances: Number(emp.allowances) || 0,
+      compensationType: emp.compensationType || "fixed",
+      baseAmount: emp.compensationType === "commission" ? 0 : (Number(emp.basicSalary) || 0),
+      allowances: emp.compensationType === "commission" ? 0 : (Number(emp.allowances) || 0),
       deductions: Number(emp.deductions) || 0,
+      commissionPercentage: emp.commissionPercentage || 0,
+      commissionTargetClients: emp.commissionTargetClients || 0,
+      commissionTargetSales: emp.commissionTargetSales || 0,
     });
   };
 
@@ -78,16 +82,20 @@ export default function PayrollAdminPage() {
       idCode: intern.internId,
       designation: intern.internshipRole,
       department: intern.department || "General",
-      baseAmount: Number(intern.monthlyStipend) || 0,
+      compensationType: intern.compensationType || "fixed",
+      baseAmount: intern.compensationType === "commission" ? 0 : (Number(intern.monthlyStipend) || 0),
+      commissionPercentage: intern.commissionPercentage || 0,
+      commissionTargetClients: intern.commissionTargetClients || 0,
+      commissionTargetSales: intern.commissionTargetSales || 0,
     });
   };
 
   const totalEmployeePayroll = employees
-    .filter(e => e.employmentStatus === "active")
+    .filter(e => e.employmentStatus === "active" && e.compensationType !== "commission")
     .reduce((acc, curr) => acc + (Number(curr.basicSalary) || 0) + (Number(curr.allowances) || 0) - (Number(curr.deductions) || 0), 0);
 
   const totalInternStipends = interns
-    .filter(i => i.accountStatus === "active")
+    .filter(i => i.accountStatus === "active" && i.compensationType !== "commission")
     .reduce((acc, curr) => acc + (Number(curr.monthlyStipend) || 0), 0);
 
   return (
@@ -217,16 +225,30 @@ export default function PayrollAdminPage() {
                         <div className="text-neutral-500">{emp.department}</div>
                       </td>
                       <td className="py-3.5 px-4 text-xs font-mono">
-                        ₹{(emp.basicSalary || 0).toLocaleString("en-IN")}
+                        {emp.compensationType === "commission" ? (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#D4AF37]/15 text-[#E8D18A] border border-[#D4AF37]/30 font-semibold font-sans">
+                            {emp.commissionPercentage || 0}% Commission
+                          </span>
+                        ) : (
+                          `₹${(emp.basicSalary || 0).toLocaleString("en-IN")}`
+                        )}
                       </td>
                       <td className="py-3.5 px-4 text-xs font-mono text-emerald-400">
-                        +₹{(emp.allowances || 0).toLocaleString("en-IN")}
+                        {emp.compensationType === "commission" ? (
+                          <span className="text-neutral-500 font-sans">Performance</span>
+                        ) : (
+                          `+₹${(emp.allowances || 0).toLocaleString("en-IN")}`
+                        )}
                       </td>
                       <td className="py-3.5 px-4 text-xs font-mono text-neutral-400">
                         -₹{(emp.deductions || 0).toLocaleString("en-IN")}
                       </td>
                       <td className="py-3.5 px-4 text-xs font-mono font-bold text-[#E8D18A]">
-                        ₹{net.toLocaleString("en-IN")}
+                        {emp.compensationType === "commission" ? (
+                          <span className="text-[11px] font-sans text-amber-300">Dynamic Payout</span>
+                        ) : (
+                          `₹${net.toLocaleString("en-IN")}`
+                        )}
                       </td>
                       <td className="py-3.5 px-4 text-right">
                         <button
@@ -272,7 +294,16 @@ export default function PayrollAdminPage() {
                       <div className="text-neutral-500">Lead: {intern.assignedSupervisor}</div>
                     </td>
                     <td className="py-3.5 px-4 text-xs font-mono font-bold text-[#E8D18A]">
-                      ₹{(intern.monthlyStipend || 0).toLocaleString("en-IN")}
+                      {intern.compensationType === "commission" ? (
+                        <div>
+                          <span className="inline-flex items-center px-2 py-0.5 rounded bg-[#D4AF37]/15 text-[#E8D18A] border border-[#D4AF37]/30 font-semibold font-sans">
+                            {intern.commissionPercentage || 0}% Commission
+                          </span>
+                          <div className="text-[10px] text-neutral-500 font-sans mt-0.5">Target Evaluated</div>
+                        </div>
+                      ) : (
+                        `₹${(intern.monthlyStipend || 0).toLocaleString("en-IN")}`
+                      )}
                     </td>
                     <td className="py-3.5 px-4">
                       <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">

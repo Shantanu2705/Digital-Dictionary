@@ -26,7 +26,8 @@ import {
   generateInternNocPDF, 
   generatePayslipPDF, 
   generateDeliveryGuidePDF,
-  generateInternOfferPDF
+  generateInternOfferPDF,
+  generateEmployeeOfferPDF
 } from "@/lib/pdf/pdfEngine";
 
 function DocumentGeneratorContent() {
@@ -77,6 +78,15 @@ function DocumentGeneratorContent() {
   const [overtime, setOvertime] = useState(0);
   const [deductions, setDeductions] = useState(0);
   const [slipEmployeeId, setSlipEmployeeId] = useState("DD-STAFF");
+  const [compensationType, setCompensationType] = useState<"fixed" | "commission">("fixed");
+  const [commissionPercentage, setCommissionPercentage] = useState(10);
+  const [commissionBasis, setCommissionBasis] = useState<"sales_percentage" | "client_count" | "hybrid">("sales_percentage");
+  const [commissionTargetClients, setCommissionTargetClients] = useState(3);
+  const [commissionTargetSales, setCommissionTargetSales] = useState(50000);
+  const [targetStatus, setTargetStatus] = useState<"met" | "not_met" | "custom">("met");
+  const [payoutReason, setPayoutReason] = useState("");
+  const [clientsClosed, setClientsClosed] = useState(0);
+  const [salesAchieved, setSalesAchieved] = useState(0);
 
   const [saving, setSaving] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -127,6 +137,7 @@ function DocumentGeneratorContent() {
       delivery_guide: "DD-GDN",
       intern_noc: "DD-NOC",
       intern_offer: "DD-OFF",
+      employee_offer: "DD-EMP-OFF",
       employee_payslip: "DD-PAY",
       intern_stipend: "DD-STP",
     };
@@ -141,6 +152,7 @@ function DocumentGeneratorContent() {
       delivery_guide: "Sub-Second Production Delivery Guide",
       intern_noc: "Institutional College Clearance NOC",
       intern_offer: "Internship Offer & Mentorship Terms",
+      employee_offer: "Formal Offer of Permanent Employment",
       employee_payslip: "Monthly Salary Disbursement Advice",
       intern_stipend: "Academic Internship Stipend Advice",
     };
@@ -165,8 +177,15 @@ function DocumentGeneratorContent() {
     setDepartment(emp.department || "Engineering");
     setInternshipRole(emp.designation || "Software Engineer");
     setSlipEmployeeId(emp.employeeId || "DD-EMP");
-    setAmount(emp.basicSalary || 0);
-    setAllowances(emp.allowances || 0);
+    const mode = emp.compensationType || "fixed";
+    setCompensationType(mode);
+    setCommissionPercentage(emp.commissionPercentage ?? 10);
+    setCommissionBasis(emp.commissionBasis || "sales_percentage");
+    setCommissionTargetClients(emp.commissionTargetClients ?? 3);
+    setCommissionTargetSales(emp.commissionTargetSales ?? 50000);
+    setStartDate(emp.dateOfJoining || new Date().toISOString().split("T")[0]);
+    setAmount(mode === "commission" ? 0 : (emp.basicSalary || 0));
+    setAllowances(mode === "commission" ? 0 : (emp.allowances || 0));
     setDeductions(emp.deductions || 0);
   };
 
@@ -187,7 +206,13 @@ function DocumentGeneratorContent() {
     setSlipEmployeeId(int.internId || "DD-INT");
     setEmail(int.email);
     setPhone(int.phone);
-    setAmount(int.monthlyStipend);
+    const mode = int.compensationType || "fixed";
+    setCompensationType(mode);
+    setCommissionPercentage(int.commissionPercentage ?? 10);
+    setCommissionBasis(int.commissionBasis || "sales_percentage");
+    setCommissionTargetClients(int.commissionTargetClients ?? 3);
+    setCommissionTargetSales(int.commissionTargetSales ?? 50000);
+    setAmount(mode === "commission" ? 0 : int.monthlyStipend);
   };
 
   const buildDocumentData = () => {
@@ -244,8 +269,19 @@ function DocumentGeneratorContent() {
       durationMonths: Number(durationMonths) || 3,
       internshipMode,
       workMode: internshipMode,
-      monthlyStipend: Number(amount),
-      stipendAmount: Number(amount),
+      monthlyStipend: compensationType === "commission" ? 0 : Number(amount),
+      stipendAmount: compensationType === "commission" ? 0 : Number(amount),
+      dateOfJoining: startDate,
+      reportingManager: supervisorName,
+      compensationType,
+      commissionPercentage: Number(commissionPercentage) || 0,
+      commissionBasis,
+      commissionTargetClients: Number(commissionTargetClients) || 0,
+      commissionTargetSales: Number(commissionTargetSales) || 0,
+      targetStatus,
+      payoutReason: payoutReason.trim(),
+      clientsClosed: Number(clientsClosed) || 0,
+      salesAchieved: Number(salesAchieved) || 0,
       reportingDate: startDate,
       // For Payslip / Stipend Slip
       payslipNumber: documentNumber,
@@ -288,6 +324,9 @@ function DocumentGeneratorContent() {
         break;
       case "intern_offer":
         pdfObj = generateInternOfferPDF(data);
+        break;
+      case "employee_offer":
+        pdfObj = generateEmployeeOfferPDF(data);
         break;
       case "employee_payslip":
       case "intern_stipend":
@@ -391,6 +430,7 @@ function DocumentGeneratorContent() {
                 <option value="delivery_guide">Sub-Second Delivery Guide</option>
                 <option value="intern_noc">College Clearance NOC</option>
                 <option value="intern_offer">Internship Offer Letter</option>
+                <option value="employee_offer">Permanent Employee Offer Letter</option>
                 <option value="employee_payslip">Monthly Salary Payslip</option>
                 <option value="intern_stipend">Intern Stipend Advice</option>
               </select>
@@ -398,22 +438,58 @@ function DocumentGeneratorContent() {
 
             <div>
               <label className="block text-xs font-medium text-neutral-300 mb-1">
-                Autofill from Existing Client
+                {documentType === "employee_offer" || documentType === "employee_payslip"
+                  ? "Autofill from Employee"
+                  : documentType === "intern_noc" || documentType === "intern_offer" || documentType === "intern_stipend"
+                  ? "Autofill from Student Intern"
+                  : "Autofill from Existing Client"}
               </label>
-              <select
-                value={selectedClientId}
-                onChange={(e) => {
-                  setSelectedClientId(e.target.value);
-                  const found = clients.find(c => c.id === e.target.value);
-                  if (found) populateFromClient(found);
-                }}
-                className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-sm focus:outline-none focus:border-[#D4AF37]/50"
-              >
-                <option value="">-- Choose Client (Optional) --</option>
-                {clients.map(c => (
-                  <option key={c.id} value={c.id}>{c.companyName} ({c.contactPerson})</option>
-                ))}
-              </select>
+              {documentType === "employee_offer" || documentType === "employee_payslip" ? (
+                <select
+                  value={selectedUserId}
+                  onChange={(e) => {
+                    setSelectedUserId(e.target.value);
+                    const found = employees.find(emp => emp.id === e.target.value);
+                    if (found) populateFromEmployee(found);
+                  }}
+                  className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-sm focus:outline-none focus:border-[#D4AF37]/50"
+                >
+                  <option value="">-- Choose Employee (Optional) --</option>
+                  {employees.map(emp => (
+                    <option key={emp.id} value={emp.id}>{emp.fullName} ({emp.employeeId})</option>
+                  ))}
+                </select>
+              ) : documentType === "intern_noc" || documentType === "intern_offer" || documentType === "intern_stipend" ? (
+                <select
+                  value={selectedUserId}
+                  onChange={(e) => {
+                    setSelectedUserId(e.target.value);
+                    const found = interns.find(i => i.id === e.target.value);
+                    if (found) populateFromIntern(found);
+                  }}
+                  className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-sm focus:outline-none focus:border-[#D4AF37]/50"
+                >
+                  <option value="">-- Choose Intern (Optional) --</option>
+                  {interns.map(int => (
+                    <option key={int.id} value={int.id}>{int.fullName} ({int.internId})</option>
+                  ))}
+                </select>
+              ) : (
+                <select
+                  value={selectedClientId}
+                  onChange={(e) => {
+                    setSelectedClientId(e.target.value);
+                    const found = clients.find(c => c.id === e.target.value);
+                    if (found) populateFromClient(found);
+                  }}
+                  className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-sm focus:outline-none focus:border-[#D4AF37]/50"
+                >
+                  <option value="">-- Choose Client (Optional) --</option>
+                  {clients.map(c => (
+                    <option key={c.id} value={c.id}>{c.companyName} ({c.contactPerson})</option>
+                  ))}
+                </select>
+              )}
             </div>
           </div>
         </div>
@@ -488,57 +564,95 @@ function DocumentGeneratorContent() {
           </div>
         </div>
 
-        {/* Step 3: Project Scope or Academic Information */}
-        {documentType === "intern_noc" || documentType === "intern_offer" ? (
+        {/* Step 3: Project Scope or Academic / Offer Information */}
+        {documentType === "intern_noc" || documentType === "intern_offer" || documentType === "employee_offer" ? (
           <div className="p-6 rounded-xl border border-white/5 bg-neutral-900/40 backdrop-blur-sm space-y-4">
-            <h2 className="text-base font-semibold text-white flex items-center gap-2 border-b border-white/5 pb-3">
-              <Building2 className="w-4 h-4 text-[#D4AF37]" />
-              Academic Clearance Parameters
-            </h2>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/5 pb-3">
+              <h2 className="text-base font-semibold text-white flex items-center gap-2">
+                <Building2 className="w-4 h-4 text-[#D4AF37]" />
+                {documentType === "employee_offer"
+                  ? "Permanent Offer & Compensation Parameters"
+                  : "Academic Clearance & Compensation Parameters"}
+              </h2>
+              <div className="inline-flex rounded-lg p-0.5 bg-neutral-950 border border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setCompensationType("fixed")}
+                  className={`px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                    compensationType === "fixed" ? "bg-[#D4AF37] text-black shadow" : "text-neutral-400 hover:text-white"
+                  }`}
+                >
+                  Fixed {documentType === "employee_offer" ? "Salary" : "Stipend"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCompensationType("commission")}
+                  className={`px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                    compensationType === "commission" ? "bg-[#D4AF37] text-black shadow" : "text-neutral-400 hover:text-white"
+                  }`}
+                >
+                  Commission-Based
+                </button>
+              </div>
+            </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-neutral-300 mb-1">College / Institute Name</label>
-                <input
-                  type="text"
-                  value={collegeName}
-                  onChange={(e) => setCollegeName(e.target.value)}
-                  placeholder="e.g. Siliguri Institute of Technology"
-                  className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-sm focus:outline-none focus:border-[#D4AF37]/50"
-                />
-              </div>
+              {documentType !== "employee_offer" && (
+                <>
+                  <div>
+                    <label className="block text-xs font-medium text-neutral-300 mb-1">College / Institute Name</label>
+                    <input
+                      type="text"
+                      value={collegeName}
+                      onChange={(e) => setCollegeName(e.target.value)}
+                      placeholder="e.g. Siliguri Institute of Technology"
+                      className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-sm focus:outline-none focus:border-[#D4AF37]/50"
+                    />
+                  </div>
 
-              <div>
-                <label className="block text-xs font-medium text-neutral-300 mb-1">University Name</label>
-                <input
-                  type="text"
-                  value={universityName}
-                  onChange={(e) => setUniversityName(e.target.value)}
-                  placeholder="e.g. MAKAUT"
-                  className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-sm focus:outline-none focus:border-[#D4AF37]/50"
-                />
-              </div>
+                  <div>
+                    <label className="block text-xs font-medium text-neutral-300 mb-1">University Name</label>
+                    <input
+                      type="text"
+                      value={universityName}
+                      onChange={(e) => setUniversityName(e.target.value)}
+                      placeholder="e.g. MAKAUT"
+                      className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-sm focus:outline-none focus:border-[#D4AF37]/50"
+                    />
+                  </div>
 
-              <div>
-                <label className="block text-xs font-medium text-neutral-300 mb-1">Course & Degree</label>
-                <input
-                  type="text"
-                  value={course}
-                  onChange={(e) => setCourse(e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-sm focus:outline-none focus:border-[#D4AF37]/50"
-                />
-              </div>
+                  <div>
+                    <label className="block text-xs font-medium text-neutral-300 mb-1">Course &amp; Degree</label>
+                    <input
+                      type="text"
+                      value={course}
+                      onChange={(e) => setCourse(e.target.value)}
+                      className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-sm focus:outline-none focus:border-[#D4AF37]/50"
+                    />
+                  </div>
 
-              <div>
-                <label className="block text-xs font-medium text-neutral-300 mb-1">Semester / Year (NOC)</label>
-                <input
-                  type="text"
-                  value={semester}
-                  onChange={(e) => setSemester(e.target.value)}
-                  placeholder="e.g. 6th Semester"
-                  className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-[#D4AF37]/30 text-white text-sm focus:outline-none focus:border-[#D4AF37]"
-                />
-              </div>
+                  <div>
+                    <label className="block text-xs font-medium text-neutral-300 mb-1">Semester / Year (NOC)</label>
+                    <input
+                      type="text"
+                      value={semester}
+                      onChange={(e) => setSemester(e.target.value)}
+                      placeholder="e.g. 6th Semester"
+                      className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-[#D4AF37]/30 text-white text-sm focus:outline-none focus:border-[#D4AF37]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-neutral-300 mb-1">Roll / Registration Number</label>
+                    <input
+                      type="text"
+                      value={rollNumber}
+                      onChange={(e) => setRollNumber(e.target.value)}
+                      className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-sm focus:outline-none focus:border-[#D4AF37]/50"
+                    />
+                  </div>
+                </>
+              )}
 
               <div>
                 <label className="block text-xs font-medium text-neutral-300 mb-1">Department (Offer Letter &amp; NOC)</label>
@@ -552,7 +666,9 @@ function DocumentGeneratorContent() {
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-neutral-300 mb-1">Internship Role / Designation</label>
+                <label className="block text-xs font-medium text-neutral-300 mb-1">
+                  {documentType === "employee_offer" ? "Designation / Role" : "Internship Role / Designation"}
+                </label>
                 <input
                   type="text"
                   value={internshipRole}
@@ -561,33 +677,109 @@ function DocumentGeneratorContent() {
                 />
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-neutral-300 mb-1">Roll / Registration Number</label>
-                <input
-                  type="text"
-                  value={rollNumber}
-                  onChange={(e) => setRollNumber(e.target.value)}
-                  className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-sm focus:outline-none focus:border-[#D4AF37]/50"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-neutral-300 mb-1">Monthly Stipend (₹)</label>
-                <input
-                  type="number"
-                  value={amount}
-                  onChange={(e) => setAmount(Number(e.target.value))}
-                  className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white font-mono text-sm focus:outline-none focus:border-[#D4AF37]/50"
-                />
-              </div>
+              {compensationType === "fixed" ? (
+                <>
+                  <div>
+                    <label className="block text-xs font-medium text-neutral-300 mb-1">
+                      {documentType === "employee_offer" ? "Monthly Basic Salary (₹)" : "Monthly Stipend (₹)"}
+                    </label>
+                    <input
+                      type="number"
+                      value={amount}
+                      onChange={(e) => setAmount(Number(e.target.value))}
+                      className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white font-mono text-sm focus:outline-none focus:border-[#D4AF37]/50"
+                    />
+                  </div>
+                  {documentType === "employee_offer" && (
+                    <div>
+                      <label className="block text-xs font-medium text-neutral-300 mb-1">Monthly Allowances (₹)</label>
+                      <input
+                        type="number"
+                        value={allowances}
+                        onChange={(e) => setAllowances(Number(e.target.value))}
+                        className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white font-mono text-sm focus:outline-none focus:border-[#D4AF37]/50"
+                      />
+                    </div>
+                  )}
+                </>
+              ) : (
+                <>
+                  <div>
+                    <label className="block text-xs font-medium text-neutral-300 mb-1">Commission Rate (%)</label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min="0"
+                      max="100"
+                      value={commissionPercentage}
+                      onChange={(e) => setCommissionPercentage(Number(e.target.value))}
+                      className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-[#D4AF37]/40 text-[#E8D18A] font-mono text-sm focus:outline-none focus:border-[#D4AF37]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-neutral-300 mb-1">Commission Basis</label>
+                    <select
+                      value={commissionBasis}
+                      onChange={(e) => setCommissionBasis(e.target.value as any)}
+                      className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-sm focus:outline-none focus:border-[#D4AF37]/50"
+                    >
+                      <option value="sales_percentage">% on Sales Revenue</option>
+                      <option value="client_count">Number of Clients Brought</option>
+                      <option value="hybrid">Hybrid (Clients + Sales)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-neutral-300 mb-1">Monthly Client Target</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={commissionTargetClients}
+                      onChange={(e) => setCommissionTargetClients(Number(e.target.value))}
+                      className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white font-mono text-sm focus:outline-none focus:border-[#D4AF37]/50"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-neutral-300 mb-1">Monthly Sales Target (₹)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={commissionTargetSales}
+                      onChange={(e) => setCommissionTargetSales(Number(e.target.value))}
+                      className="w-full px-3.5 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white font-mono text-sm focus:outline-none focus:border-[#D4AF37]/50"
+                    />
+                  </div>
+                </>
+              )}
             </div>
           </div>
         ) : documentType === "employee_payslip" || documentType === "intern_stipend" ? (
-          <div className="p-6 rounded-xl border border-white/5 bg-neutral-900/40 backdrop-blur-sm space-y-4">
-            <h2 className="text-base font-semibold text-white flex items-center gap-2 border-b border-white/5 pb-3">
-              <DollarSign className="w-4 h-4 text-[#D4AF37]" />
-              Payroll / Stipend Slip Breakdown (With Bonus &amp; Incentives)
-            </h2>
+          <div className="p-6 rounded-xl border border-white/5 bg-neutral-900/40 backdrop-blur-sm space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-white/5 pb-3">
+              <h2 className="text-base font-semibold text-white flex items-center gap-2">
+                <DollarSign className="w-4 h-4 text-[#D4AF37]" />
+                Payroll / Stipend Slip Breakdown
+              </h2>
+              <div className="inline-flex rounded-lg p-0.5 bg-neutral-950 border border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setCompensationType("fixed")}
+                  className={`px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                    compensationType === "fixed" ? "bg-[#D4AF37] text-black shadow" : "text-neutral-400 hover:text-white"
+                  }`}
+                >
+                  Fixed Pay
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCompensationType("commission")}
+                  className={`px-3 py-1 rounded-md text-xs font-semibold transition-all cursor-pointer ${
+                    compensationType === "commission" ? "bg-[#D4AF37] text-black shadow" : "text-neutral-400 hover:text-white"
+                  }`}
+                >
+                  Commission-Based
+                </button>
+              </div>
+            </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
@@ -619,7 +811,11 @@ function DocumentGeneratorContent() {
               </div>
               <div>
                 <label className="block text-xs font-medium text-neutral-300 mb-1">
-                  {documentType === "intern_stipend" ? "Base Stipend (₹)" : "Basic Salary (₹)"}
+                  {compensationType === "commission"
+                    ? "Commission Payout (₹)"
+                    : documentType === "intern_stipend"
+                    ? "Base Stipend (₹)"
+                    : "Basic Salary (₹)"}
                 </label>
                 <input
                   type="number"
@@ -674,6 +870,90 @@ function DocumentGeneratorContent() {
                 />
               </div>
             </div>
+
+            {compensationType === "commission" && (
+              <div className="p-4 rounded-xl border border-[#D4AF37]/30 bg-[#D4AF37]/5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-[#E8D18A]">
+                    Target Evaluation &amp; Payout Reason (Printed on PDF Slip)
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTargetStatus("met");
+                        const total = (Number(amount) || 0) + (Number(allowances) || 0) + (Number(bonus) || 0) + (Number(incentives) || 0) + (Number(overtime) || 0) - (Number(deductions) || 0);
+                        setPayoutReason(`Required target met (${clientsClosed} client(s) brought, INR ${salesAchieved.toLocaleString("en-IN")} sales closed at ${commissionPercentage}% commission), so the ${documentType === "intern_stipend" ? "stipend" : "salary"} will be INR ${Math.max(0, total).toLocaleString("en-IN")}/-.`);
+                      }}
+                      className={`px-2.5 py-1 rounded text-[11px] font-semibold cursor-pointer ${
+                        targetStatus === "met" ? "bg-emerald-500 text-black" : "bg-neutral-900 text-neutral-300 border border-white/10"
+                      }`}
+                    >
+                      Required Target Met
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTargetStatus("not_met");
+                        const total = (Number(amount) || 0) + (Number(allowances) || 0) + (Number(bonus) || 0) + (Number(incentives) || 0) + (Number(overtime) || 0) - (Number(deductions) || 0);
+                        setPayoutReason(`Required target not met (${clientsClosed} client(s), INR ${salesAchieved.toLocaleString("en-IN")} sales), so as per internal company calculations the ${documentType === "intern_stipend" ? "stipend" : "salary"} will be INR ${Math.max(0, total).toLocaleString("en-IN")}/-.`);
+                      }}
+                      className={`px-2.5 py-1 rounded text-[11px] font-semibold cursor-pointer ${
+                        targetStatus === "not_met" ? "bg-amber-400 text-black" : "bg-neutral-900 text-neutral-300 border border-white/10"
+                      }`}
+                    >
+                      Target Not Met (Internal Calc)
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[11px] text-neutral-400 mb-1">Clients Closed</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={clientsClosed}
+                      onChange={(e) => setClientsClosed(Number(e.target.value))}
+                      className="w-full px-3 py-1.5 rounded-lg bg-neutral-950 border border-white/10 text-white font-mono text-xs focus:outline-none focus:border-[#D4AF37]/50"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-neutral-400 mb-1">Sales Achieved (₹)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={salesAchieved}
+                      onChange={(e) => setSalesAchieved(Number(e.target.value))}
+                      className="w-full px-3 py-1.5 rounded-lg bg-neutral-950 border border-white/10 text-white font-mono text-xs focus:outline-none focus:border-[#D4AF37]/50"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] text-neutral-400 mb-1">Commission Rate (%)</label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min="0"
+                      max="100"
+                      value={commissionPercentage}
+                      onChange={(e) => setCommissionPercentage(Number(e.target.value))}
+                      className="w-full px-3 py-1.5 rounded-lg bg-neutral-950 border border-white/10 text-white font-mono text-xs focus:outline-none focus:border-[#D4AF37]/50"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] text-neutral-300 mb-1">Payout Reason / Target Evaluation Note</label>
+                  <textarea
+                    rows={2}
+                    value={payoutReason}
+                    onChange={(e) => setPayoutReason(e.target.value)}
+                    placeholder="Write why this salary or stipend is issued (e.g. Required target met / Target not met so calculated per internal company calculation)..."
+                    className="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-xs focus:outline-none focus:border-[#D4AF37]"
+                  />
+                </div>
+              </div>
+            )}
           </div>
         ) : (
           <div className="p-6 rounded-xl border border-white/5 bg-neutral-900/40 backdrop-blur-sm space-y-4">

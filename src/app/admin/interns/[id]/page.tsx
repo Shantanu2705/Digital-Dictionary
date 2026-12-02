@@ -52,6 +52,11 @@ export default function InternDetailsPage() {
   const [department, setDepartment] = useState("");
   const [assignedSupervisor, setAssignedSupervisor] = useState("");
   const [monthlyStipend, setMonthlyStipend] = useState(0);
+  const [compensationType, setCompensationType] = useState<"fixed" | "commission">("fixed");
+  const [commissionPercentage, setCommissionPercentage] = useState(10);
+  const [commissionBasis, setCommissionBasis] = useState<"sales_percentage" | "client_count" | "hybrid">("sales_percentage");
+  const [commissionTargetClients, setCommissionTargetClients] = useState(3);
+  const [commissionTargetSales, setCommissionTargetSales] = useState(50000);
   const [collegeName, setCollegeName] = useState("");
   const [universityName, setUniversityName] = useState("");
   const [course, setCourse] = useState("");
@@ -97,6 +102,11 @@ export default function InternDetailsPage() {
         setDepartment(data.department || "Engineering");
         setAssignedSupervisor(data.assignedSupervisor || "");
         setMonthlyStipend(data.monthlyStipend || 0);
+        setCompensationType(data.compensationType || "fixed");
+        setCommissionPercentage(data.commissionPercentage ?? 10);
+        setCommissionBasis(data.commissionBasis || "sales_percentage");
+        setCommissionTargetClients(data.commissionTargetClients ?? 3);
+        setCommissionTargetSales(data.commissionTargetSales ?? 50000);
         setCollegeName(data.collegeName || "");
         setUniversityName(data.universityName || data.collegeName || "");
         setCourse(data.course || "");
@@ -132,7 +142,12 @@ export default function InternDetailsPage() {
         internshipRole,
         department: department.trim() || "Engineering",
         assignedSupervisor,
-        monthlyStipend: Number(monthlyStipend),
+        compensationType,
+        monthlyStipend: compensationType === "commission" ? 0 : Number(monthlyStipend),
+        commissionPercentage: compensationType === "commission" ? Number(commissionPercentage) : 0,
+        commissionBasis: compensationType === "commission" ? commissionBasis : "sales_percentage",
+        commissionTargetClients: compensationType === "commission" ? Number(commissionTargetClients) : 0,
+        commissionTargetSales: compensationType === "commission" ? Number(commissionTargetSales) : 0,
         collegeName: collegeName.trim(),
         universityName: universityName.trim() || collegeName.trim(),
         course: course.trim(),
@@ -375,8 +390,13 @@ export default function InternDetailsPage() {
       durationMonths: durationMonths || intern.durationMonths || 6,
       internshipMode: internshipMode || intern.internshipMode || "Remote",
       workMode: internshipMode || intern.internshipMode || "Remote",
-      monthlyStipend: currentStipend,
-      stipendAmount: currentStipend,
+      monthlyStipend: compensationType === "commission" ? 0 : currentStipend,
+      stipendAmount: compensationType === "commission" ? 0 : currentStipend,
+      compensationType,
+      commissionPercentage: Number(commissionPercentage) || 0,
+      commissionBasis,
+      commissionTargetClients: Number(commissionTargetClients) || 0,
+      commissionTargetSales: Number(commissionTargetSales) || 0,
       reportingDate: startDate || intern.startDate || "2026-12-01",
     };
     const pdf = generateInternNocPDF(data);
@@ -412,8 +432,13 @@ export default function InternDetailsPage() {
       startDate: startDate || intern.startDate || "2026-12-01",
       endDate: endDate || intern.endDate || "2027-05-30",
       durationMonths: durationMonths || intern.durationMonths || 6,
-      stipendAmount: currentStipend,
-      monthlyStipend: currentStipend,
+      stipendAmount: compensationType === "commission" ? 0 : currentStipend,
+      monthlyStipend: compensationType === "commission" ? 0 : currentStipend,
+      compensationType,
+      commissionPercentage: Number(commissionPercentage) || 0,
+      commissionBasis,
+      commissionTargetClients: Number(commissionTargetClients) || 0,
+      commissionTargetSales: Number(commissionTargetSales) || 0,
       workMode: internshipMode || intern.internshipMode || "Remote",
       internshipMode: internshipMode || intern.internshipMode || "Remote",
       stipendCycle: "Monthly on 5th",
@@ -430,7 +455,11 @@ export default function InternDetailsPage() {
       idCode: intern.internId,
       designation: internshipRole || intern.internshipRole || "Intern",
       department: department.trim() || intern.department || "General",
-      baseAmount: Number(monthlyStipend ?? intern.monthlyStipend ?? 0),
+      compensationType,
+      baseAmount: compensationType === "commission" ? 0 : Number(monthlyStipend ?? intern.monthlyStipend ?? 0),
+      commissionPercentage: Number(commissionPercentage) || 0,
+      commissionTargetClients: Number(commissionTargetClients) || 0,
+      commissionTargetSales: Number(commissionTargetSales) || 0,
     });
   };
 
@@ -570,14 +599,91 @@ export default function InternDetailsPage() {
               </div>
 
               <div>
-                <label className="block text-xs text-neutral-400 mb-1">Monthly Stipend (₹)</label>
-                <input
-                  type="number"
-                  value={monthlyStipend}
-                  onChange={(e) => setMonthlyStipend(Number(e.target.value))}
-                  className="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-xs focus:outline-none focus:border-[#D4AF37]/50 font-mono"
-                />
+                <label className="block text-xs text-neutral-400 mb-1">Stipend Mode</label>
+                <div className="grid grid-cols-2 rounded-lg p-0.5 bg-neutral-950 border border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => setCompensationType("fixed")}
+                    className={`py-1.5 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
+                      compensationType === "fixed"
+                        ? "bg-[#D4AF37] text-black shadow"
+                        : "text-neutral-400 hover:text-white"
+                    }`}
+                  >
+                    Fixed Stipend
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCompensationType("commission")}
+                    className={`py-1.5 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
+                      compensationType === "commission"
+                        ? "bg-[#D4AF37] text-black shadow"
+                        : "text-neutral-400 hover:text-white"
+                    }`}
+                  >
+                    Commission
+                  </button>
+                </div>
               </div>
+
+              {compensationType === "fixed" ? (
+                <div>
+                  <label className="block text-xs text-neutral-400 mb-1">Monthly Stipend (₹)</label>
+                  <input
+                    type="number"
+                    value={monthlyStipend}
+                    onChange={(e) => setMonthlyStipend(Number(e.target.value))}
+                    className="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-xs focus:outline-none focus:border-[#D4AF37]/50 font-mono"
+                  />
+                </div>
+              ) : (
+                <>
+                  <div>
+                    <label className="block text-xs text-neutral-400 mb-1">Commission Rate (%)</label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min="0"
+                      max="100"
+                      value={commissionPercentage}
+                      onChange={(e) => setCommissionPercentage(Number(e.target.value))}
+                      className="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-xs focus:outline-none focus:border-[#D4AF37]/50 font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-neutral-400 mb-1">Commission Basis</label>
+                    <select
+                      value={commissionBasis}
+                      onChange={(e) => setCommissionBasis(e.target.value as any)}
+                      className="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-xs focus:outline-none focus:border-[#D4AF37]/50"
+                    >
+                      <option value="sales_percentage">% on Sales Revenue</option>
+                      <option value="client_count">Number of Clients</option>
+                      <option value="hybrid">Hybrid (Clients + Sales)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs text-neutral-400 mb-1">Monthly Client Target</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={commissionTargetClients}
+                      onChange={(e) => setCommissionTargetClients(Number(e.target.value))}
+                      className="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-xs focus:outline-none focus:border-[#D4AF37]/50 font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-neutral-400 mb-1">Monthly Sales Target (₹)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={commissionTargetSales}
+                      onChange={(e) => setCommissionTargetSales(Number(e.target.value))}
+                      className="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-xs focus:outline-none focus:border-[#D4AF37]/50 font-mono"
+                    />
+                  </div>
+                </>
+              )}
 
               <div>
                 <label className="block text-xs text-neutral-400 mb-1">Role Title</label>

@@ -33,6 +33,7 @@ import {
   RefreshCw
 } from "lucide-react";
 import { SlipGeneratorModal, SlipRecipient } from "@/components/admin/SlipGeneratorModal";
+import { generateEmployeeOfferPDF } from "@/lib/pdf/pdfEngine";
 
 export default function EmployeeDetailsPage() {
   const { id } = useParams() as { id: string };
@@ -53,6 +54,11 @@ export default function EmployeeDetailsPage() {
   const [department, setDepartment] = useState("");
   const [basicSalary, setBasicSalary] = useState(0);
   const [allowances, setAllowances] = useState(0);
+  const [compensationType, setCompensationType] = useState<"fixed" | "commission">("fixed");
+  const [commissionPercentage, setCommissionPercentage] = useState(10);
+  const [commissionBasis, setCommissionBasis] = useState<"sales_percentage" | "client_count" | "hybrid">("sales_percentage");
+  const [commissionTargetClients, setCommissionTargetClients] = useState(3);
+  const [commissionTargetSales, setCommissionTargetSales] = useState(50000);
 
   // Credential management state
   const [showPassword, setShowPassword] = useState(false);
@@ -87,6 +93,11 @@ export default function EmployeeDetailsPage() {
         setDepartment(data.department || "");
         setBasicSalary(data.basicSalary || 0);
         setAllowances(data.allowances || 0);
+        setCompensationType(data.compensationType || "fixed");
+        setCommissionPercentage(data.commissionPercentage ?? 10);
+        setCommissionBasis(data.commissionBasis || "sales_percentage");
+        setCommissionTargetClients(data.commissionTargetClients ?? 3);
+        setCommissionTargetSales(data.commissionTargetSales ?? 50000);
 
         // Fetch client assignments
         const assignQ = query(
@@ -116,21 +127,23 @@ export default function EmployeeDetailsPage() {
     setStatusMessage(null);
     setErrorMessage(null);
     try {
-      await updateDoc(doc(db, "employees", id), {
+      const updatedFields = {
         employmentStatus,
         designation,
         department,
-        basicSalary: Number(basicSalary),
-        allowances: Number(allowances),
+        compensationType,
+        basicSalary: compensationType === "commission" ? 0 : Number(basicSalary),
+        allowances: compensationType === "commission" ? 0 : Number(allowances),
+        commissionPercentage: compensationType === "commission" ? Number(commissionPercentage) : 0,
+        commissionBasis: compensationType === "commission" ? commissionBasis : "sales_percentage",
+        commissionTargetClients: compensationType === "commission" ? Number(commissionTargetClients) : 0,
+        commissionTargetSales: compensationType === "commission" ? Number(commissionTargetSales) : 0,
         updatedAt: new Date().toISOString(),
-      });
+      };
+      await updateDoc(doc(db, "employees", id), updatedFields);
       setEmployee(prev => prev ? ({
         ...prev,
-        employmentStatus,
-        designation,
-        department,
-        basicSalary: Number(basicSalary),
-        allowances: Number(allowances),
+        ...updatedFields,
       }) : null);
       setStatusMessage("Employee profile successfully updated.");
       setTimeout(() => setStatusMessage(null), 3500);
@@ -300,6 +313,24 @@ export default function EmployeeDetailsPage() {
     }
   };
 
+  const handleDownloadOffer = () => {
+    if (!employee) return;
+    const pdf = generateEmployeeOfferPDF({
+      ...employee,
+      designation: designation || employee.designation,
+      department: department || employee.department || "Engineering",
+      compensationType,
+      basicSalary: compensationType === "commission" ? 0 : Number(basicSalary),
+      allowances: compensationType === "commission" ? 0 : Number(allowances),
+      commissionPercentage: Number(commissionPercentage) || 0,
+      commissionBasis,
+      commissionTargetClients: Number(commissionTargetClients) || 0,
+      commissionTargetSales: Number(commissionTargetSales) || 0,
+      offerDate: new Date().toLocaleDateString("en-GB"),
+    });
+    pdf.doc.save(`Offer_Letter_${employee.fullName.replace(/\s+/g, "_")}.pdf`);
+  };
+
   const handleGeneratePayslip = () => {
     if (!employee) return;
     setSlipRecipient({
@@ -308,9 +339,13 @@ export default function EmployeeDetailsPage() {
       idCode: employee.employeeId,
       designation: designation || employee.designation,
       department: department || employee.department || "General",
-      baseAmount: Number(basicSalary ?? employee.basicSalary ?? 0),
-      allowances: Number(allowances ?? employee.allowances ?? 0),
+      compensationType,
+      baseAmount: compensationType === "commission" ? 0 : Number(basicSalary ?? employee.basicSalary ?? 0),
+      allowances: compensationType === "commission" ? 0 : Number(allowances ?? employee.allowances ?? 0),
       deductions: Number(employee.deductions ?? 0),
+      commissionPercentage: Number(commissionPercentage) || 0,
+      commissionTargetClients: Number(commissionTargetClients) || 0,
+      commissionTargetSales: Number(commissionTargetSales) || 0,
     });
   };
 
@@ -387,6 +422,13 @@ export default function EmployeeDetailsPage() {
 
         <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
           <button
+            onClick={handleDownloadOffer}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#D4AF37]/40 bg-[#D4AF37]/10 text-[#E8D18A] hover:bg-[#D4AF37]/20 font-semibold text-xs transition-all cursor-pointer"
+          >
+            <FileText className="w-3.5 h-3.5" />
+            Offer Letter
+          </button>
+          <button
             onClick={handleGeneratePayslip}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#D4AF37] text-black font-semibold text-xs shadow hover:brightness-110 transition-all cursor-pointer"
           >
@@ -460,37 +502,126 @@ export default function EmployeeDetailsPage() {
 
           {/* Payroll & Compensation */}
           <div className="p-5 rounded-2xl border border-white/10 bg-neutral-900/40 space-y-4 shadow-lg">
-            <h2 className="text-sm font-semibold text-white flex items-center gap-2 border-b border-white/5 pb-2.5">
-              <DollarSign className="w-4 h-4 text-[#D4AF37]" />
-              Monthly Remuneration Structure
-            </h2>
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs text-neutral-400 mb-1">Basic Salary (₹ / month)</label>
-                <input
-                  type="number"
-                  value={basicSalary}
-                  onChange={(e) => setBasicSalary(Number(e.target.value))}
-                  className="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-xs focus:outline-none focus:border-[#D4AF37]/50 font-mono"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs text-neutral-400 mb-1">Allowances (₹ / month)</label>
-                <input
-                  type="number"
-                  value={allowances}
-                  onChange={(e) => setAllowances(Number(e.target.value))}
-                  className="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-xs focus:outline-none focus:border-[#D4AF37]/50 font-mono"
-                />
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-white/5 pb-2.5">
+              <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+                <DollarSign className="w-4 h-4 text-[#D4AF37]" />
+                Monthly Remuneration Structure
+              </h2>
+              <div className="inline-flex rounded-lg p-0.5 bg-neutral-950 border border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setCompensationType("fixed")}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
+                    compensationType === "fixed"
+                      ? "bg-[#D4AF37] text-black shadow"
+                      : "text-neutral-400 hover:text-white"
+                  }`}
+                >
+                  Fixed Salary
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCompensationType("commission")}
+                  className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-all cursor-pointer ${
+                    compensationType === "commission"
+                      ? "bg-[#D4AF37] text-black shadow"
+                      : "text-neutral-400 hover:text-white"
+                  }`}
+                >
+                  Commission-Based
+                </button>
               </div>
             </div>
 
-            <div className="p-3 rounded-lg bg-black/40 border border-white/5 flex items-center justify-between text-xs">
-              <span className="text-neutral-400">Total Monthly Gross:</span>
-              <span className="text-[#E8D18A] font-bold text-sm font-mono">₹{(Number(basicSalary) + Number(allowances)).toLocaleString("en-IN")}</span>
-            </div>
+            {compensationType === "fixed" ? (
+              <>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs text-neutral-400 mb-1">Basic Salary (₹ / month)</label>
+                    <input
+                      type="number"
+                      value={basicSalary}
+                      onChange={(e) => setBasicSalary(Number(e.target.value))}
+                      className="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-xs focus:outline-none focus:border-[#D4AF37]/50 font-mono"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs text-neutral-400 mb-1">Allowances (₹ / month)</label>
+                    <input
+                      type="number"
+                      value={allowances}
+                      onChange={(e) => setAllowances(Number(e.target.value))}
+                      className="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-xs focus:outline-none focus:border-[#D4AF37]/50 font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-lg bg-black/40 border border-white/5 flex items-center justify-between text-xs">
+                  <span className="text-neutral-400">Total Monthly Gross:</span>
+                  <span className="text-[#E8D18A] font-bold text-sm font-mono">₹{(Number(basicSalary) + Number(allowances)).toLocaleString("en-IN")}</span>
+                </div>
+              </>
+            ) : (
+              <div className="space-y-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs text-neutral-400 mb-1">Commission Rate (%)</label>
+                    <input
+                      type="number"
+                      step="0.5"
+                      min="0"
+                      max="100"
+                      value={commissionPercentage}
+                      onChange={(e) => setCommissionPercentage(Number(e.target.value))}
+                      className="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-xs focus:outline-none focus:border-[#D4AF37]/50 font-mono"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs text-neutral-400 mb-1">Commission Basis</label>
+                    <select
+                      value={commissionBasis}
+                      onChange={(e) => setCommissionBasis(e.target.value as any)}
+                      className="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-xs focus:outline-none focus:border-[#D4AF37]/50"
+                    >
+                      <option value="sales_percentage">% on Closed Sales Revenue</option>
+                      <option value="client_count">Number of Clients Onboarded</option>
+                      <option value="hybrid">Hybrid (Clients + Sales Revenue)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs text-neutral-400 mb-1">Monthly Client Target</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={commissionTargetClients}
+                      onChange={(e) => setCommissionTargetClients(Number(e.target.value))}
+                      className="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-xs focus:outline-none focus:border-[#D4AF37]/50 font-mono"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs text-neutral-400 mb-1">Monthly Sales Target (₹)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={commissionTargetSales}
+                      onChange={(e) => setCommissionTargetSales(Number(e.target.value))}
+                      className="w-full px-3 py-2 rounded-lg bg-neutral-950 border border-white/10 text-white text-xs focus:outline-none focus:border-[#D4AF37]/50 font-mono"
+                    />
+                  </div>
+                </div>
+
+                <div className="p-3 rounded-lg bg-[#D4AF37]/5 border border-[#D4AF37]/20 flex items-center justify-between text-xs">
+                  <span className="text-neutral-300">Offer Letter Terms:</span>
+                  <span className="text-[#E8D18A] font-semibold font-mono">
+                    {commissionPercentage}% Commission Only (Internal Fallback Applied If Target Missed)
+                  </span>
+                </div>
+              </div>
+            )}
 
             <div className="flex justify-end pt-2">
               <button
