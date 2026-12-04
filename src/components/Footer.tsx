@@ -215,11 +215,12 @@ export function Footer() {
             </p>
           </div>
 
-          <div className="flex items-center gap-6 text-slate-400 font-medium">
+          <div className="flex flex-wrap items-center justify-center gap-5 md:gap-6 text-slate-400 font-medium">
             <Link href="/portal/login" className="text-[#E8D18A] font-bold hover:underline">Employee Login</Link>
+            <Link href="/privacy-policy" className="hover:text-white transition-colors">Privacy Policy</Link>
+            <Link href="/terms-and-conditions" className="hover:text-white transition-colors">Terms &amp; Conditions</Link>
+            <Link href="/refund-policy" className="hover:text-white transition-colors">Refund Policy</Link>
             <Link href="/contact" className="hover:text-white transition-colors">Security Disclosure</Link>
-            <Link href="/contact" className="hover:text-white transition-colors">Privacy Policy</Link>
-            <Link href="/contact" className="hover:text-white transition-colors">Terms of Service</Link>
           </div>
         </div>
 

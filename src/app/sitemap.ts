@@ -12,6 +12,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: '/about', priority: 0.8, changeFrequency: 'monthly' as const },
     { path: '/contact', priority: 0.85, changeFrequency: 'monthly' as const },
     { path: '/blog', priority: 0.8, changeFrequency: 'weekly' as const },
+    { path: '/privacy-policy', priority: 0.5, changeFrequency: 'yearly' as const },
+    { path: '/terms-and-conditions', priority: 0.5, changeFrequency: 'yearly' as const },
+    { path: '/refund-policy', priority: 0.5, changeFrequency: 'yearly' as const },
   ].map((r) => ({
     url: `${baseUrl}${r.path}`,
     lastModified: new Date().toISOString(),
